@@ -10,7 +10,7 @@ INC=$SDK_INC
 
 rm -rf /tmp/b && mkdir /tmp/b && cd /tmp/b
 cp "$SRC"/*.c "$SRC"/*.h .
-sdcc -mmcs51 --model-small --std-c99 -I. -I"$INC" main.c
+"$TOOLS/sdcc.exe" -mmc32 -p<工程ID> --std-c99 -I. -I"$INC" main.c
 ```
 
 复制到 `/tmp` 编译，不要在工程目录里编——SDCC 会生成 `.asm` / `.rel` / `.lst` / `.mem` / `.sym` / `.ihx`，
@@ -26,7 +26,7 @@ p='config.h'; d=open(p,'rb').read()
 open(p,'wb').write(d.replace(b'#define EVT_PRIORITY EVT_PRIORITY_MITOU',
                             b'#define EVT_PRIORITY EVT_PRIORITY_$MODE'))"
   echo \"--- $MODE ---\"
-  sdcc -mmcs51 --model-small --std-c99 -I. -I"$INC" main.c 2>&1 | grep -i error
+  "$TOOLS/sdcc.exe" -mmc32 -p<工程ID> --std-c99 -I. -I"$INC" main.c 2>&1 | grep -i error
 done
 ```
 
@@ -77,7 +77,7 @@ wc -l main.asm
 
 ```bash
 INC=$SDK_INC
-sdcc -mmcs51 --model-small --std-c99 -I. -I"$INC" -S main.c     # -S 才会留下 .asm
+"$TOOLS/sdcc.exe" -mmc32 -p<工程ID> --std-c99 -S -I. -I"$INC" main.c   # -S 才留 .asm
 
 norm() { grep -avE "^;|^$" "$1" | sed -E 's/[0-9]{4,5}\$/LBL/; s/_10000_[0-9]+/_10000_UID/g'; }
 norm before.asm > before.code

@@ -121,7 +121,7 @@
       "_exclude_note": "必须与 opencode 的 exclude_skills 逐项一致，否则两边内容立刻不同步",
       "detect": [],
       "_detect_note": "视图模式本就不做安装检测；且 Trae 插件没有可探测的固定全局配置根（它跑在 VS Code 里）",
-      "note": "VS Code 的 Trae 插件：工具权限被圈在工作目录内，skills 只认项目级 <项目>/.trae/skills/（用户级 Access denied，详见 local-memory-map「Trae 插件实例」节）。上面的 dir 只是全局位占位（本机 ~/.trae 不存在，不会接线）；真正接入靠给每个项目建一条 junction：pwsh scripts/link-trae-project.ps1 -Project <项目路径>"
+      "note": "VS Code 的 Trae 插件（Remote-WSL）：全局 skills 在 WSL 侧 ~/.marscode/skills（不是 Windows 的 ~/.trae —— 那是 IDE 口径，2026-11-17 订正）。所以 dir 这层接线只对 Windows 侧 Trae IDE 有效，对 WSL 插件无效；插件要在 WSL 内建软链 ln -s /mnt/c/Users/<你>/.skills/_active/trae ~/.marscode/skills。项目级仍需逐项目接：pwsh scripts/link-trae-project.ps1 -Project <项目路径>。详见 local-memory-map「Trae 的三种形态」"
     },
     "doubao": {
       "dir": "%USERPROFILE%\\DoubaoWork\\skills",

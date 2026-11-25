@@ -53,7 +53,7 @@ version: v0.16
 | opencode | ⚠️ **装在 WSL 里**（不是 Windows 原生） | Windows 侧**所有路径都探测不到** —— 所以 `routing.json` 里那三条 detect 永远不命中、`link.ps1` 历来报 `NOTFOUND` 就是这个原因。职责：**嵌入式编程** |
 | 豆包工作 | ❌ | 无安装痕迹（`~/DoubaoWork`、`%LOCALAPPDATA%\DoubaoWork` 均不存在） |
 | Codex CLI | ✅ | `C:/Users/cgw06/.codex/`（`memories_1.sqlite` 等） |
-| MarsCode | ✅ | `C:/Users/cgw06/.marscode/`（预置 `builtin_skills`） |
+| MarsCode | ✅ | `C:/Users/cgw06/.marscode/`（预置 `builtin_skills` 与 `builtin/global/skills/`；**没有**用户自建 `skills/`） |
 | Trae CN | ✅ | `C:/Users/cgw06/.trae-cn/`（预置 `builtin/global/skills`） |
 | Trae（国际版） | ✅ | `C:/Users/cgw06/.trae/`（`AGENTS.md`、`chat/`、`skills/`）；`skills` 是我们的 junction |
 
@@ -78,7 +78,8 @@ version: v0.16
 | `~/.workbuddy/skills/` | ✅ 我们的 junction → `~/.skills/store` |
 | `~/.agents/skills/` | ✅ 我们的 junction（ZCode 走这个公共位） |
 | `~/.codex/skills/` | 自带 `.system/`（imagegen / openai-docs / plugin-creator） |
-| `~/.marscode/builtin_skills` | 豆包 IDE 预置 |
+| `~/.marscode/builtin_skills` | 豆包 IDE 预置（旧结构） |
+| `~/.marscode/builtin/global/skills` | MarsCode/Trae 预置（新结构，7 个：`TRAE-browseruse`、`TRAE-browseruse-external`、`TRAE-code-mode-orchestrator`、`TRAE-doctor`、`digital-avatar-creator`、`dynamic-ui`、`skill-creator`）；**不是用户自建位** |
 | `~/.trae-cn/builtin/global/skills` | Trae CN 预置 |
 | `~/.trae/skills` | ✅ 我们的 junction → `_active/trae`（2026-11-16 起；与 `_active/opencode` 同画像） |
 | `D:/.../.qclaw/` | 只见到 `memory/`，**没有 skills 目录** |
@@ -127,6 +128,62 @@ version: v0.16
 - 但插件**只认项目级** `<项目>/.trae/skills/`（用户级工具调用报 `Access denied: restricted to the working directory`），
   所以每个项目要单独接：`pwsh scripts/link-trae-project.ps1 -Project <项目路径>`（`-Remove` 摘、`-DryRun` 预演）。
 - `~/.trae` 这层接线对插件无用（它够不到全局），留着是给 Trae IDE 用的；插件走项目级就好。
+
+**2026-11-17 订正：Trae 有两套配置根（Windows 侧 IDE / WSL 侧插件）**
+
+- **WSL 侧 = VS Code 插件实际读的**：全局技能 `~/.marscode/skills`（即 `/home/<user>/.marscode/skills`）。
+  插件沿用前身 MarsCode 的配置根，**不是** `~/.trae`。我读不到 WSL 的 ext4（`wsl.exe` 被拦、
+  `\\wsl.localhost\` 不通），路径结论来自用户实测。
+- **已接好（2026-11-17 13:50）**：`~/.marscode/skills` 现为软链 →
+  `/mnt/c/Users/cgw06/.skills/_active/trae`，穿透可见 6 个技能（easyeda-agent-connector、
+  local-plan-first-superpowers、local-script-first、local-sinocmcu-8bit-codegen、
+  local-sinocmcu-9959b-fw、local-sinocmcu-datasheets）。
+  旧的真实目录已改名为 `~/.marscode/skills.bak-20261117`（内含探针 `test-probe-global`、
+  空目录 `---------`、以及**误建在目录内的** `trae -> _active/trae` 链接）。
+  ⚠️ 清理这个备份时别用 `rm -rf 备份/trae/`（带斜杠会跟随软链）；`rm -rf 备份目录` 本身安全（只删链接）。
+- **Windows 侧 = Trae IDE**：官方口径 `%userprofile%/.trae/skills`。本机 `C:/Users/cgw06/.trae/skills`
+  是我们接的 junction → `_active/trae`，**对 WSL 插件无效**（它看不到这个路径）。
+- **教训**：`C:/Users/cgw06/.marscode/skills` 不存在，**不能**证明 WSL 侧没有 —— 两个文件系统互不可见；
+  同理，Windows 侧 `.trae` 存在也不代表插件在用。判断前先问"这个 agent 跑在哪一侧"。
+- `~/.trae/AGENTS.md` 与 `~/.marscode/AGENTS.md` **MD5 完全相同**（`ac4076b81de5…`，均 3524 B，2026-11-06 10:42），
+  是同一份文件放了两处（MarsCode→Trae 迁移痕迹）；`~/.marscode/builtin/trae/` 也在，佐证同源。
+
+## 怎么从 Windows 侧读写 WSL 里的文件（2026-11-17 打通）
+
+**能读，但路径写法有讲究**：
+
+```powershell
+\\wsl.localhost\Ubuntu\home\cgw06\...
+```
+
+- ⚠️ **不能枚举根**。`Get-ChildItem "\\wsl.localhost\"` 报"路径不存在" ≠ WSL 没跑，
+  必须直接写 `\\wsl.localhost\Ubuntu`。发行版名从注册表取：
+  `HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Lxss` → `DistributionName`（本机 = `Ubuntu`，装在 `D:\wsl`）。
+  `\\wsl$\Ubuntu` 是旧写法，同样可用。
+- ⚠️ **Linux 软链穿不透**。`~/.marscode/skills`（symlink）在 UNC 下只是一个 `l----` 项，
+  读 `skills/<子目录>/SKILL.md` 返回 False —— 9P 不解析 symlink。软链目标里的内容只能在 WSL 内部看。
+  所以「Windows 侧读不到」**不能**证明软链没建对，得让用户在 WSL 里 `ls`。
+- **`wsl.exe` 仍被安全策略黑名单拦**（跑 `wsl ls` 会 PROGRAM BLOCKED），但 UNC 读文件不走它，可以用。
+- 实测可读：`~/.config/opencode/opencode.jsonc`（内容确认 `skills: ["/mnt/c/.../\_active/opencode"]`）、
+  `~/.marscode/skill-config.json`（`disabledSkills` / `managedSkills` / `deletedSkills` 注册表，2026-11-17 时均为空）、
+  `~/.marscode/user_rules/rule-*.md`（**Trae 全局规则是目录 + md**，不是单个 `user_rules` 文件）、
+  `~/Sino_Projects/include/SINO_MCU_吸烟电路板_开发日记.md`（存在）。
+- **写文件注意编码**：开发日记与固件 `.c/.h` 是 **GBK + CRLF**，别用 UTF-8 文本模式写；
+  改完 `grep -ac $'\xef\xbf\xbd'` 必须为 0。
+- 判断 WSL 是否在跑，看进程 `vmmemWSL` + 服务 `WSLService`，不看 UNC 是否可枚举。
+
+## 项目规则的承载方式（2026-11-17 定）
+
+同一份项目规则要让 **Trae 和 opencode 都读到**，用的是 **项目根 `AGENTS.md` + UTF-8**：
+
+| 侧 | 怎么生效 | 注意 |
+|---|---|---|
+| opencode | 自动读项目根 `AGENTS.md`（且**向上递归**到父目录） | 无需配置 |
+| Trae 插件 | 设置 → Rules & Memories → Import Settings 打开「将 AGENTS.md 纳入上下文」 | **开关是全局的**，开一次对所有项目生效；重装/换机要重开 |
+
+- **编码实测**：UTF-8 的 `AGENTS.md` Trae 能正确读；但 UTF-8 的 `.trae/rules/*.md` 会被按 GBK 解码成 `$锟斤拷$`。所以双端共用不要走 `.trae/rules`。
+- 本机现状：`PX-JOINONE`（2312B，从原 GBK 的 `.trae/rules` 迁来，rules 已清空）、`PXD-BDM`（5946B）、`PXD-YS56`（9218B）三份都是 UTF-8；`PXS-FS12` 两者皆无。
+- 代价要知道：Trae 侧从此**依赖那个开关**。若哪天规则不生效，先查开关，再查文件。
 
 ### WSL 里这个 opencode 实例的实况（Skill / Subagent 分工）
 

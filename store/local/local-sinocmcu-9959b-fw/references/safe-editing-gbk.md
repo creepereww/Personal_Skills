@@ -11,12 +11,17 @@
 快速识别：
 
 ```bash
-file *.c *.h                    # 正常的应显示 ISO-8859 text（其实是 GBK）
-grep -ac $'\xef\xbf\xbd' *.c   # 正常应全为 0
+file *.c *.h                                              # 正常应显示 ISO-8859 text（其实是 GBK）
+python3 -c "open('<文件>','rb').read().decode('gbk')"      # 不抛异常 = 合法 GBK
 ```
 
-如果某几个文件突然变成 `UTF-8 text` 且 `EF BF BD` 计数不为 0，而其它文件还是
-`ISO-8859 text` 且为 0 —— 就是被按 UTF-8 重写过。
+**判定损坏只认严格 `decode('gbk')` 是否抛 `UnicodeDecodeError`。**
+⚠️ **别用 `grep $'\xef\xbf\xbd'` 判断** —— `锟` 的 GBK 编码正好是 `EF BF`，后接 `BD`（`斤` 首字节）
+时字节序列与 UTF-8 替换字符完全相同，而"锟斤拷"在这类文件里高频出现，完好文件会被误判为损坏
+（2026-11-17 在 PX-JOINONE 上误判过一次）。
+
+如果某几个文件突然变成 `UTF-8 text` 且严格解码抛异常，而其它文件仍是 `ISO-8859` 且解码通过 ——
+就是被按 UTF-8 重写过。
 
 ## 怎么改
 

@@ -61,10 +61,16 @@ def _load_enet(out_dir):
 
 
 def _ensure_netlist(out_dir, base):
-    """parts/connectivity 依赖 ENET 做屏蔽区过滤 —— 缺了就先拉一次。"""
+    """parts/connectivity 依赖 ENET 做屏蔽区过滤。
+
+    ⚠️ 必须每次都刷新，不能"文件存在就复用"。
+    调用方（main）已先执行 fetch_parts 读取器件表，顺序不可颠倒；
+    这里再拉网表只影响后续解析，不会让已取到的器件表变空。
+    若复用旧文件，改图后新增/改名的器件不在旧网表里，
+    会被误判成"屏蔽区"整条剔除 —— 表现为"明明连了线，网表里却是孤岛"。
+    """
     if os.path.isfile(_enet_path(out_dir)):
-        return
-    print("  (未见 ENET，先导出一次用于屏蔽区过滤)")
+        print("  (刷新 ENET —— 旧网表会让屏蔽区判定失真)")
     do_netlist(out_dir, base)
 
 

@@ -35,6 +35,24 @@ skill 已经统一（`~/.skills` + junction，见 `local-skills-hub`），**记�
 
 → **查 agent 目录时两个变量都要试**。只查 `%USERPROFILE%` 会漏掉 QClaw，只查 `HOME` 会漏掉其余几个。
 
+### ⚠ 第三个身份：进程跑在 WSL 里时，`~` 是 /home/<user>
+
+**Remote-WSL 模式的 VS Code 插件、跑在 WSL 里的 CLI（opencode 等），它的 `~` 指向 WSL 的
+`/home/<user>`，不是 Windows 的 `C:\Users\<user>`。** 两个文件系统互不可见（Windows 侧只能经
+`\\wsl.localhost\` 访问，而 WSL 未运行时该共享根本不存在）。
+
+后果：
+
+- 同一个 agent 在两个环境里可能用**两套配置根** —— 例如 Trae：Windows 侧 IDE 走 `%userprofile%/.trae`，
+  而 WSL 里的 VS Code 插件沿用前身 MarsCode 的 `~/.marscode`（见下方 Trae 行）。
+- **只在 Windows 侧 `ls` 查不到，不能证明"不存在"** —— 很可能它在 WSL 里。判断前先问一句：
+  这个 agent 是 Windows 原生程序，还是 Remote-WSL 里的插件进程？
+- **真要读 WSL 里的文件**：Windows 侧走 `\\wsl.localhost\<发行版>\home\<user>\...` ——
+  **必须带发行版名，根路径不可枚举**（根上报"路径不存在"不代表 WSL 没跑）；发行版名查注册表
+  `HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Lxss`。⚠️ **Linux 软链在 UNC 下不可穿透**
+  （9P 不解析 symlink），软链目标只能在 WSL 内看。步骤与本机实测见 machine 档。
+- 想给它挂技能，得在**它那一侧**建链接：Windows 进程用 junction，WSL 进程用 `ln -s` 指向 `/mnt/c/...`。
+
 各台机器上 `HOME` 到底指哪、谁错位、错到哪个盘 → 见 `store/machine/<主机名>/SKILL.md`。
 
 ## 怎么查某个 agent 的记忆在哪
@@ -347,7 +365,8 @@ skill 能统一是靠 junction，它恰好满足两个前提：**是目录** + *
 | **Qoder** | `~/.qoder/skills/{name}/SKILL.md`（用户级）；`.qoder/skills/{name}/SKILL.md`（项目级） | ✅ 官方；**同名时用户级覆盖项目级**（官方两处确认 —— 有第三方写成"项目级覆盖"，是错的）；`name` 仅小写字母/数字/连字符、≤64 字符；`description` ≤1024 字符；CN 版目录为 `~/.qoder-cn/`；`/skills` 查看、`/skills reload` 刷新 |
 | **Cursor** | — | 用 Rules，非 skill（`.cursor/rules/`）✅（官方文档目前只讲 Rules，未列 skills 机制） |
 | **Windsurf** | 有 Skills 机制；路径见第三方整理 `.windsurf/skills/`、全局 `~/.codeium/windsurf/skills/`，亦认 `.agents/skills/` | 官方文档已把 Skills 列为一类定制机制，但**未给出路径** ✅（机制）/ ⚠️（路径） |
-| **Trae** | **全局** `~/.trae/skills/`（Windows = `%userprofile%/.trae/skills`）；**项目级** `.trae/skills/` | ✅ 官方（`docs.trae.ai/ide/skills`）；SKILL.md 同开放标准（frontmatter name/description + 正文）；创建方式：对话生成 / 设置面板手动建 / 导入 zip；**旧记「企业版手动解压到 .skills、社区版无 Skills」已被官方推翻**；**插件实例只认项目级，见 ② 后的专门小节** |
+| **Trae**（IDE） | **全局** `~/.trae/skills/`（Windows = `%userprofile%/.trae/skills`）；**项目级** `.trae/skills/` | ✅ 官方（`docs.trae.ai/ide/skills`）；SKILL.md 同开放标准（frontmatter name/description + 正文）；创建方式：对话生成 / 设置面板手动建 / 导入 zip；**旧记「企业版手动解压到 .skills、社区版无 Skills」已被官方推翻**；**还认项目级 `.agents/skills/`**（Agent Skills 开放标准，需在 设置 → Skills & Commands → Import Settings 打开「Enable .agents Skills Directory」；与 `.trae/skills` 同名时**前者优先**）✅ 官方 |
+| **Trae**（VS Code 插件 · **Remote-WSL**） | **全局 = WSL 侧 `~/.marscode/skills/`**（即 `/home/<user>/.marscode/skills`）；**项目级** `<项目>/.trae/skills/` | ⚠️ **用户实测，非官方文档口径**。插件沿用前身 MarsCode 的配置根，**不是** `~/.trae` —— 官方文档讲的 `~/.trae/skills` 是 IDE 口径。所以查它必须进 WSL 里看，Windows 侧 `ls` 查不到不等于不存在（见上节「第三个身份」）。给它挂技能要在 WSL 内 `ln -s /mnt/c/.../_active/trae ~/.marscode/skills` |
 | **OpenClaw / QClaw** | 共享/managed：`~/.openclaw/skills/`；**工作区 `~/.openclaw/workspace/skills/`（同名冲突时优先级最高）** | ✅ 官方文档；QClaw 实例用 `~/.qclaw/` 前缀（跟 `$HOME` 走）；另可走 `skills.load.extraDirs` 配置 |
 | **OpenCode** | **全局** `~/.config/opencode/skills/`；**项目** `<项目根>/.opencode/skills/`；**项目兼容位** `<项目根>/.claude/skills/`、`<项目根>/.agents/skills/`；**任意目录** —— 在 `opencode.json(c)` 的 `skills` 数组里指定路径 | ⚠️ **实操验证，非官方文档口径**（见上方核对范围）。四个位置都能挂；注意它的全局位是 `~/.config/opencode/` 而非 `~/.opencode/`，跟别家不一样。两个项目兼容位正是跨工具公共约定，与 Claude Code / Codex CLI 通用。「任意目录」适合"技能不在项目内、又不想挂进全局目录"的场景。**装在 WSL 里时，`~/.config/opencode` 落在 WSL 文件系统内** —— Windows 侧的 junction 够不着，得在 **WSL 内部** `ln -s`。**内置 skill 编译在单文件里、改不了**，见表③ |
 | **WorkBuddy** | `~/.workbuddy/skills/`（自建）；插件技能从 `plugins/marketplaces/...` 加载 | 权威清单看 `.skill-list-cache.json` |
@@ -364,29 +383,38 @@ skill 能统一是靠 junction，它恰好满足两个前提：**是目录** + *
 | **Qoder** | `~/.qoder/AGENTS.md`（用户级）；项目级 `<project>/AGENTS.md`、`AGENTS.local.md`、`.qoder/rules/**/*.md`（从工作目录**向上递归，默认到 `.git` 所在层为止**）；用户级 rules `~/.qoder/rules/**/*.md` | ✅ 官方；`context.fileName` 可改默认文件名（默认 `AGENTS.md`）；rules 支持 `paths` frontmatter（gitignore 风格 glob，**无 `paths` 则始终生效**、有则访问匹配文件后才加载）；`AGENTS.md` 支持 `@path` 导入（支持 `~/`、绝对、相对，有深度限制）；`/init` 生成、`/memory` 管理 |
 | **Cursor** | `~/.cursor/rules`（**本机、不同步**）/ Settings 里的 User Rules（**账号云同步**）；项目 `.cursor/rules/`；另有团队规则（dashboard 下发） | `.mdc`/`.md` ✅；优先级 团队 > 项目 > 用户；也读 `AGENTS.md`/`CLAUDE.md`；旧 `.cursorrules` 已弃用 |
 | **Windsurf** | 全局 `~/.codeium/windsurf/memories/global_rules.md`（**6000 字符**、always on）；项目 `.devin/rules/*.md`（**当前首选**），`.windsurf/rules/*.md`（legacy fallback，每文件 12000 字符） | Markdown ✅；产品已演进为 Devin Desktop，`.devin/` 优先于 `.windsurf/` |
-| **Trae** | **全局** `~/.trae/user_rules`（国内版 `~/.trae-cn/user_rules`；Win 走 `%userprofile%`）；**项目** `.trae/rules/` | Markdown ✅（`docs.trae.ai/ide/rules`）；项目规则 4 种生效方式，子目录最多三层嵌套；**插件实例由 `<trae_rules_context>` 注入项目 rules，见下方小节** |
+| **Trae** | **全局** `~/.trae/user_rules`（国内版 `~/.trae-cn/user_rules`；Win 走 `%userprofile%`）；**项目** `.trae/rules/` | Markdown ✅（`docs.trae.ai/ide/rules`）；项目规则 4 种生效方式（Always / 按 glob / Apply Intelligently / @Rule 手动），子目录最多三层嵌套；**AGENTS.md / CLAUDE.md / CLAUDE.local.md 也能用**，但必须放**项目根**且在 设置 → Rules & Memories → Import Settings 打开「Include AGENTS.md in the context」（CLAUDE 同理）—— **开关不开就不读**；子目录里的 AGENTS.md 只在该目录文件被读/提及时生效；**插件实例由 `<trae_rules_context>` 注入项目 rules，见下方小节**。**编码差异（本机实测，很关键）**：`AGENTS.md` 存 **UTF-8** Trae 能正确读；而 `.trae/rules/*.md` 存 UTF-8 会被按 GBK 解码成 `$锟斤拷$`。所以「一份规则同时给 Trae 和 opencode 用」应当走 **AGENTS.md + UTF-8**，不要走 rules |
 | **OpenClaw / QClaw** | **在「工作区」里**，不在配置目录根：`~/.openclaw/workspace/{AGENTS.md, SOUL.md(人设), IDENTITY.md, USER.md, TOOLS.md, MEMORY.md}` | Markdown，会话启动自动读 ✅；SOUL.md 单文件注入上限 20000 字符（总预算 60000） |
 | **WorkBuddy** | `~/.workbuddy/MEMORY.md`（用户级，我们的脚本写） | Markdown，每会话注入 |
 | **豆包 / 豆包工作** | `~/DoubaoWork/AGENTS.md`（**我们的脚本约定，非官方**） | ⚠️ 官方**未公开**任何全局指引文件；官方路径是客户端面板里的技能，**不走 AGENTS.md** —— 这份是否生效未经验证 |
 
-#### Trae 插件实例（VS Code 侧）与 IDE 口径的差别（实测 ⚠️）
+#### Trae 的三种形态，别混（已订正）
 
-表①②是 **Trae IDE 的官方口径**（有全局位）。VS Code 里的 **Trae 插件**是受限运行实例，
-读写被圈在工作目录内，所以**实际能用的只有项目级**：
+同一产品在不同运行环境里，"全局位"不是同一个目录：
 
-| 类型 | 插件实例可用 | 官方 IDE 另有、但实例够不到 |
-|---|---|---|
-| **记忆 / 规则** | `项目/.trae/rules/`（已有 `project_rules.md`，会话启动由 `<trae_rules_context>` 自动注入） | 全局 `~/.trae/user_rules`（CN 版 `~/.trae-cn/user_rules`） |
-| **skills** | `项目/.trae/skills/`（该实例当前为空，仅内置 `skill-creator`） | 全局 `~/.trae/skills/` |
+| 形态 | 全局 skills | 全局 rules | 项目级 |
+|---|---|---|---|
+| **Trae IDE**（Windows 原生） | `%userprofile%/.trae/skills` ✅ 官方 | `%userprofile%/.trae/user_rules` ✅ 官方 | `<项目>/.trae/skills/`、`.trae/rules/` |
+| **Trae VS Code 插件（Remote-WSL）** | **WSL 侧 `~/.marscode/skills`**（⚠️ 用户实测） | 待实测 | 同上 |
+| **Trae CN** | `~/.trae-cn/` 前缀 | 同上 | 同上 |
 
-- 访问用户级目录（`~/.config/opencode/`、`~/.opencode/`）直接报
-  `Access denied: Edit operations are restricted to the working directory`；项目内也无 `.opencode/**` / `AGENTS.md`。
-- **别推成产品能力结论**：这是该实例的工具链权限限制，不代表 Trae 产品没有全局记忆/技能，只是此实例接触不到、无法验证。
-- 这是**形态差异（IDE vs 插件）**，换台机器装同一插件照样成立，所以留在本 skill；某台机器具体装了什么、
-  `$HOME` 有没有错位，仍看 `store/machine/<主机名>/SKILL.md`。
-- **怎么把仓库技能喂给它**：`link.ps1` 建 `_active/trae` 视图（与 `_active/opencode` 同画像，两边内容天然同步），
-  `~/.trae/skills` 会被自动接成 junction；项目级那条没有固定路径，逐个项目跑
-  `pwsh scripts/link-trae-project.ps1 -Project <项目路径>`。机制详见 `local-skills-hub`「视图模式」。
+**早先记的「插件只认项目级、用户级够不到」结论不完整**：那次查的是 Windows 侧 `~/.trae`，
+而插件跑在 WSL 里、读的是 `/home/<user>/.marscode` —— **查错了文件系统**，不是产品没有全局位。
+
+`Access denied: Edit operations are restricted to the working directory` 仍是事实，但它说明的是
+"工具调用被圈在工作目录内"，**不能据此推断"用户级目录不存在"**。项目内的 `.opencode/**`、`AGENTS.md`
+当时查的也是 Windows 侧项目目录，WSL 侧的没看过。
+
+接入方式（在 WSL 内执行，与 opencode 同一套思路；**目标名必须先腾空**，否则链接会被建进目录里）：
+
+```bash
+mv ~/.marscode/skills ~/.marscode/skills.bak-<日期>   # 若已是真实目录
+ln -s /mnt/c/Users/<你>/.skills/_active/trae ~/.marscode/skills
+```
+
+本机已跑通，实况见 `store/machine/wgc-work1-px/SKILL.md`。
+
+项目级仍要逐项目接，机制见 `local-skills-hub`「视图模式」。
 
 ### ③ 内置技能 / 专家索引（client-managed cache）
 
@@ -394,8 +422,8 @@ skill 能统一是靠 junction，它恰好满足两个前提：**是目录** + *
 |---|---|---|
 | **Claude Code** | 随包 bundled skills（`/doctor`、`/code-review` 等），由 `disableBundledSkills` 控制 | 无独立索引文件 |
 | **Codex CLI** | `~/.codex/skills/.system/` | 预置（imagegen、openai-docs、plugin-creator） |
-| **Trae** | 官方内置 3 个：`TRAE-generate-mini-app`（Taro 多端小程序）、`TRAE-debugger`（起调试服务器收证据）、`TRAE-code-review`（审查 MR/diff） | ✅ 官方能力清单；**目录路径官方未给出**（旧记 `~/.trae-cn/builtin/global/skills` 属本机实测，见 machine 档） |
-| **MarsCode（豆包 IDE，已并入 Trae）** | `~/.marscode/builtin_skills` | 预置 |
+| **Trae** | 官方内置 3 个：`TRAE-generate-mini-app`（Taro 多端小程序）、`TRAE-debugger`（起调试服务器收证据）、`TRAE-code-review`（审查 MR/diff） | ✅ 官方能力清单；**目录路径官方未给出**。本机实测新增的几个内置技能落在 `~/.marscode/builtin/global/skills/`（`TRAE-browseruse`、`TRAE-doctor`、`dynamic-ui`、`skill-creator` 等）—— 这是 **Windows 侧 MarsCode/Trae 的内置位**（用户自建位在 `~/.trae/skills`，两者别混）；WSL 侧插件同构，内置位应在 `/home/<user>/.marscode/builtin/global/skills`（未验证） |
+| **MarsCode（豆包 IDE，已并入 Trae）** | 旧结构 `~/.marscode/builtin_skills`；新结构 `~/.marscode/builtin/global/skills/` + `builtin/trae/` | 都是**预置**，非用户目录；`~/.marscode` 下**没有**用户自建 `skills/`（本机实测） |
 | **WorkBuddy** | **索引** `~/.workbuddy/app/cache/experts/manifest.json`；技能源 `plugins/marketplaces/workbuddy-builtin/skills/`；已装副本 `plugins/cache/workbuddy-builtin/<plugin>/<ver>/` | 448 专家实体在**远端 CDN**，本地仅索引 |
 | **OpenCode** | **没有目录** —— 内置 skill 编译进**单文件可执行程序**里 | ⚠️ 实操验证。要改内置 skill 只能**改 OpenCode 源码重新打包**，不现实 → **正确做法是自己写 skill**，放表①那四个位置（全局 / 项目 / 项目兼容位 / `opencode.json` 指定），别惦记改内置的 |
 

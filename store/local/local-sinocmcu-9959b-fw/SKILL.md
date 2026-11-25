@@ -1,6 +1,6 @@
 ---
 name: local-sinocmcu-9959b-fw
-description: 晟矽微（SinoMCU）MC9959B 8 位 MCU 固件工程的通用规则 —— 用 SDCC 改 C 代码、语法体检、定位报错时使用。**这些芯片不是 8051**：自研内核（movra/swapar/goto 一类指令），`sdcc -mmcs51` 只当 lint、不产可烧代码，出 bin 必须走 Sino IDE。覆盖：源文件 GBK+CRLF 的字节安全改写（禁止 UTF-8 工具）、SDCC 多行宏与续行（反斜杠）规则、开关宏必须写 0/1、关闭通道用哑元变量、8 位裸机资源复用原则、真跑 sdcc 而非靠推断、重构后用 asm diff 辅助判断结构未变、Sino IDE 工具链的无害输出清单。触发：Sino MCU 固件、9959B 固件、SDCC、mcs51、不是 8051、mc32f7092、GBK 乱码、CRLF、宏续行、multi-line comment、sdcc error、改 C 代码、裸机资源、asm diff、Sino IDE、mc32-common.h、MC9959B.h。
+description: 晟矽微（SinoMCU）MC9959B 等 8 位 MCU 固件工程的通用规则 —— 改 C 代码、语法体检、定位报错时使用。**这些芯片不是 8051**：自研 CRISC 内核，IDE 自带 `sdcc -mmc32 -p<工程ID>` 编译到 `.asm`，再 `gpasm`/`gplink`，出可烧 bin 仍走 Sino IDE。覆盖 GBK+CRLF 字节安全改写、宏续行、开关宏、裸机资源复用、asm diff 验证。触发：Sino MCU / 9959B 固件、SDCC、mc32、GBK 乱码、CRLF、宏续行、sdcc error、asm diff、Sino IDE、mc32-common.h、MC9959B.h。
 version: v0.1
 ---
 
@@ -17,11 +17,12 @@ SinoMCU 的 8 位线用**自研内核**，指令集是 `movra` / `swapar` / `swa
 | 用途 | 工具 | 可信度 |
 |---|---|---|
 | **出可烧 bin** | Sino IDE（Build） | ✅ 唯一权威 |
-| **语法体检 / 结构检查** | `sdcc -mmcs51` | ⚠️ 只是借 mcs51 后端当 lint，**不产可烧代码** |
+| **语法体检 / 结构检查** | `sdcc -mmc32 -p<工程ID>` | ⚠️ 到 `.asm` 为止，链接/烧录仍走 IDE（见 §2） |
 
-**"编译通过" ≠ "能烧"**。sdcc 那步只证明语法与宏展开没毛病；它生成的 `.asm` 是 mcs51 指令，
-跟目标芯片机器码不是一回事（`Output/*.map` 里器件名如 `mc32f7092`、链接器 `gplink` 就是证据）。
-凡是"能不能烧、烧了行为对不对"的判断，只能回到 Sino IDE + 实机。
+**IDE 自带的 sdcc 是真编译器，不是 lint**：它输出 `MC32 port for the RISC core` 的
+`.asm`（指令是 `GOTO / CALL / MOVRA / JBSET / CLRR`，**不是 8051 的 ljmp/lcall**），
+再交给 `gpasm` → `gplink`。所以"语法通过"是真的通过；但缺链接脚本与 `-p<ID>.inc`，
+**出可烧 bin 仍只能走 Sino IDE**，烧了行为对不对只能上实机。
 
 > 本文件只放**跨项目成立**的部分。PXS-FS12 / PXS-FD07 这类具体产品的代码架构、引脚分配、
 > 告警清单见 `references/example-pxs-project.md`（作为参考实例，新项目别照抄业务逻辑）。
@@ -40,54 +41,45 @@ SinoMCU 的 8 位线用**自研内核**，指令集是 `movra` / `swapar` / `swa
 
 ## 1. 【最高优先级】源文件是 GBK + CRLF，绝不能用按 UTF-8 解码的工具改写
 
-按 UTF-8 读写会把 GBK 中文字节判为非法、替换成 `U+FFFD`（`EF BF BD`）并**写回文件**，
-原注释字节永久丢失。
+按 UTF-8 读写会把 GBK 中文字节替换成 `U+FFFD` 并**写回文件**，原注释字节永久丢失。
 
-体检：
-
-```bash
-file *.c *.h                    # 正常应显示 ISO-8859 text（其实是 GBK）
-grep -ac $'\xef\xbf\xbd' *.c    # 正常必须全为 0
-```
-
-如果某几个文件突然变成 `UTF-8 text` 且 FFFD 计数非 0、其它文件仍是 `ISO-8859` 且为 0 ——
-就是被按 UTF-8 重写过。
-
-**改这些文件只能用字节级工具**，`scripts/gbk_edit.py`：
+- **校验只认严格** `decode('gbk')` 不抛异常：**别用 `grep $'\xef\xbf\xbd'`**（`锟`= `EF BF`，会误报）
+- **改文件只能用字节级脚本** `gbk_edit.py`，**直接用绝对路径、不要 find/glob 搜**：
 
 ```bash
-python3 scripts/gbk_edit.py main.c --check           # 只体检
-python3 scripts/gbk_edit.py main.c '旧文本' '新文本'   # 替换（自动备份到 /tmp）
+B=/mnt/c/Users/cgw06/.skills/store/local/local-sinocmcu-9959b-fw/scripts/gbk_edit.py
+timeout 60 python3 "$B" main.c --check                          # 只查编码
+timeout 60 python3 "$B" main.c --verify                         # ★ 改完必跑：编码+括号+函数配平+注释+宏重复
+timeout 60 python3 "$B" main.c ... --no-struct-check             # 只在你【故意】写半截注释/括号时才加
+timeout 60 python3 "$B" main.c '旧文本' '新文本'                  # 替换（行数须不变）
+timeout 60 python3 "$B" main.c "<两行>" "<一行>" --allow-line-change   # 多行合并
+timeout 60 python3 "$B" main.c --insert-after '锚点' --from /tmp/new.txt   # 插入
+timeout 60 python3 "$B" main.c --insert-after '锚点' --from -       # stdin 插入
+
+# ★ 改整个函数 / 删整个函数（括号配平定位，不用给行号、不用猜范围）
+timeout 60 python3 "$B" main.c --replace-func pre_at --from /tmp/new_pre_at.c
+timeout 60 python3 "$B" main.c --replace-func pre_at --with-comments --from /tmp/f.c
+timeout 60 python3 "$B" main.c --delete-func heat_pulse_pair --dry-run
 ```
 
-纪律：
+- 脚本已处理：`--allow-line-change` 放行改行数、`--from` 自动识别 UTF-8/GBK、多行 old 自动折算 CRLF
+- **禁止 `python3 -c` 内联长字节串做替换**（引号/哨兵被吞曾致 `grep` 卡 13 分钟）
+- **别把 `sed -n 'Np' 文件` 取出的含中文行直接当 old/new 传给 `gbk_edit.py`**：Python 3.14 严格按 UTF-8 解 argv，
+  GBK 字节会被拒（`error: invalid UTF-8 was detected in one or more arguments`）或抛 `UnicodeEncodeError`。
+  中文 old/new 一律用 **UTF-8 字面量**传；要整行替换就按原列宽用 `printf` 拼新行（`printf 'T3CR = X;%20s//' ''`）
+- `grep` / `sed` 加 `-a`；按行切片索引是「行号 − 1」，用锚点断言别数行号
+- **禁止用行号切片替换代码块**（`lines[a:b+1] = new`）：上界算错会把相邻语句或 `}` 一起吃掉，而编译器不一定报错（`bad` 未初始化、`return` 被覆盖都是这么来的）。**改/删整个函数一律用 `--replace-func` / `--delete-func`**（按括号配平定位，替换后还会校验新函数体配平）
+- **锚点多处匹配时脚本直接报错**（不再"注意"后仍用第 1 处）：用 `--occurrence N` 指定，或 `--in-func <函数名>` 限定范围 —— `return PRE_STICK;` 在 `pre_at` / `wave_poll` 各一处，就是这个坑
+- 必须写 Python 时：按内容定位，**绝不用 `[...]` 取首个匹配**，改完打印**整个函数体**核对
+- `--verify` 会抓：括号不配平、孤立 `*` 续行、孤立 `*/`、注释未闭合、**注释内又开 `/*`**、函数体截断、**同条件分支内**的宏重复 —— 这七项对应本轮踩过的全部事故
+- **落盘前也会自动挡一道**（新加）：改前改后各扫一次结构，这次修改若【新引入】括号不配平 / 孤立 `*` / 孤立 `*/` / 注释未闭合 / **注释内又开 `/*`**，直接拒绝写盘并提示 `--no-struct-check`。起因是我替换注释块时新文本自带收尾 `*/`、原块的收尾没被替换掉，多出一条孤立 `*/` —— 当时只查编码，一路写进了文件。
+  「注释内又开 `/*`」是同一天第二个坑补的：删函数时把注释头 `/*` 那一行留下了，它把下面一段 banner 注释整段吞掉 —— 因为 banner 末尾有 `*/`，语法仍合法，前六项全查不出来。
+  **删带注释块的函数时，替换区间的起点必须包含 `/*` 那一行本身。**
+- **改 `gbk_edit.py` 本身之前先跑 `python selftest_gbk_edit.py [项目目录]`**（70 项回归，含真实工程 17 个文件的零假阳性检查）；脚本报错信息看不懂时用 `GBK_EDIT_DEBUG=1` 拿完整追溯栈
+- `*.utf8_bak` 是锟斤拷残留、**不是备份**；改前自己备份时名字要能被编辑器的 `**/*.bak.*` 隐藏规则匹配：
+  `cp file file.bak.$(date +%Y%m%d%H%M%S)`（**别用 `file.bak-$(date +%s)`**，`-` 形式不会被 `*.bak.*` 隐藏，资源管理器里一直挂着）
 
-- **中文注释是允许的、也是惯例**，但必须以 **GBK 字节**写入，并保持 **CRLF** 行尾
-- Python 里用二进制模式：`open(p,'rb')` / `open(p,'wb')`，字符串手动 `.encode('gbk')`
-- 绝不用 `open(p,'r')` / `open(p,'w')`（默认文本模式会做换行翻译）
-- 改完立刻 `grep -ac $'\xef\xbf\xbd'` 必须为 0
-- 大段搬移代码时按行切片、字节原样搬运，配 `assert` 锚点防行号漂移
-
-### 1.1 grep / sed 在这些文件上要加 `-a`
-
-文件含非法 UTF-8 字节，grep 会判定为二进制，只打一行 `binary file matches` 而不给行号：
-
-```bash
-grep -an "PIN_KEY_MI" Interrupt.c     # -a 强制按文本
-sed -n '1,50p' foo.c                  # 自己看没问题；接管道给 grep 时要 grep -a
-```
-
-### 1.2 按行切片时：索引是「行号 − 1」
-
-`d.split(b'\r\n')[i]` 的 `i` 是 0-based。照抄编辑器里的行号去切会差一行甚至 `IndexError`
-（这个坑踩过）。切之前用锚点断言，不要靠肉眼数：
-
-```python
-start = next(i for i, l in enumerate(L) if l.rstrip().endswith(b'if(timer_200us < 5000)'))
-assert L[start + 1].rstrip().endswith(b'led_power();')      # 锚点跟着一起断言
-```
-
-细节和损坏恢复见 `references/safe-editing-gbk.md`。
+**细节、`sed -i` 边界、按行搬运、损坏恢复见 `references/safe-editing-gbk.md`。**
 
 ## 2. 怎么编译
 
@@ -108,11 +100,18 @@ c <主文件名>.c
 
 ```bash
 PROJ=<工程目录>                     # 例如 /mnt/d/SVN/.../02-软件版本库/<产品>
-INC=<SDK 头文件目录>                # 含 mc32-common.h / MC9959B.h
+TOOLS=D:/SinemcuIDE_<版本>/tools   # 用 IDE 自带的那份 sdcc，别用系统里的
 rm -rf /tmp/b && mkdir /tmp/b && cd /tmp/b
 cp "$PROJ"/*.c "$PROJ"/*.h .        # 复制出去编，别在工程里生成 .asm/.rel
-sdcc -mmcs51 --model-small --std-c99 -I. -I"$INC" <主文件名>.c
+cd "$TOOLS/share/include"           # ★ 必须在这里跑，否则 "can't find 32devices.txt"
+for f in *.c; do "$TOOLS/sdcc.exe" -mmc32 -p7092 --std-c99 -S -I/tmp/b -I. /tmp/b/$f; done
 ```
+
+- **`-mmcs51` 是错的**（`error 131: cannot generate code for target 'mcs51'`）。这版工具链只认
+  `mc30 / mc32 / mc35`，`-p` 的名字取自工程文件的 `ID` 字段（`PX-JOINONE.Proj` 里 `ID="0x7092"`
+  → `-p7092`；`MC9959B` 这个名字不在 `32devices.txt` 里，写 `-pMC9959B` 会列出一堆候选再失败）
+- `-S` 到汇编就停，不进 gpasm/gplink，不会因为缺 `7092.inc` 报错；C 层有错会照样打 `error`
+- 空文件 `temp.c` 会报 `warning 190`，可忽略
 
 （`.vscode/c_cpp_properties.json` 里那一堆 `defines` 是给 IntelliSense 模拟 SDCC 关键字的，
 编译不用加。）
@@ -129,24 +128,25 @@ sdcc -mmcs51 --model-small --std-c99 -I. -I"$INC" <主文件名>.c
 要用 `sdcc -S` 出 `.asm`，归一化后**逐行 diff**：
 
 ```bash
-sdcc -mmcs51 --model-small --std-c99 -I. -I"$INC" -S <主文件>.c     # -S 保留 .asm
+"$TOOLS/sdcc.exe" -mmc32 -p<工程ID> --std-c99 -S -I. -I"$INC" <主文件>.c    # -S 保留 .asm
 norm() { grep -avE "^;|^$" "$1" | sed -E 's/[0-9]{4,5}\$/LBL/; s/_10000_[0-9]+/_10000_UID/g'; }
 norm old.asm > old.code; norm new.asm > new.code; diff old.code new.code
 ```
 
-判读：
+判读（**指令名按 MC32 口**；旧笔记里的 `ljmp/sjmp/lcall` 是 mcs51 后端时代的说法，
+本机 IDE 的 sdcc 出的是 `GOTO / CALL / JBSET`，原则不变）：
 
-- 只剩 `ljmp` → `sjmp`、标签编号平移 = **块布局变了，行为不变**，可以接受
-- 出现 `lcall` 位置的挪动（例如内联判断变成 `lcall _xxx`）= 代码确实换了地方，
+- 只剩 `GOTO` 的长短跳/目标标签平移 = **块布局变了，行为不变**，可以接受
+- 出现 `CALL _xxx` 的增减或位置挪动（例如内联判断变成一次函数调用）= 代码确实换了地方，
   要逐条确认那就是本次改动预期的那一处
 - **两边配置宏必须一致**（例如 `EVT_PRIORITY` 取同一个值），否则整个主循环分支会重排，
   diff 全是噪音
 
 已用它验证过多次重构（宏封装、`MCU_SLEEP` 合并、头文件拆分）。
 
-**但要知道它的证明力边界**：diff 的是 **mcs51 后端**产物，只能说明"控制流与结构没变"，
-**不能证明目标芯片的机器码等价** —— 因为真实内核不是 8051。所以它是"改动没跑偏"的间接证据，
-最终验收仍要 Sino IDE 出 bin + 实机跑一遍。
+**但要知道它的证明力边界**：diff 的是**同一个 sdcc 后端**（MC32 口）产出的汇编，
+能说明"控制流与结构没变"；但 `.asm` 到芯片机器码还隔着 `gpasm/gplink` 与链接脚本，
+所以它只是"改动没跑偏"的强证据，最终验收仍要 Sino IDE 出 bin + 实机跑一遍。
 
 ## 3. 续行（`\`）规则 —— 这个工具链最容易翻车的地方
 
@@ -268,13 +268,16 @@ u8 xxx_dummy_pin;
 
 - **同一现象第二次出现**才值得写进 skill；只遇到一次的先记日记，别急着抽象成规则
 - 写完**回读一遍 diff 再宣布完成** —— 别只信编辑器返回的成功信息；
-  中文内容必须确认是 GBK 写入（`grep -ac $'\xef\xbf\xbd'` 为 0），Markdown 文件则保持 UTF-8
+  中文内容必须确认是 GBK 写入（严格 `decode('gbk')` 不抛异常），Markdown 文件则保持 UTF-8
 
 ## 9. 参考文件
 
 - `references/build-and-verify.md` —— 编译验证流程、报错定位、双配置验证、**asm 指令流 diff**
 - `references/safe-editing-gbk.md` —— GBK 安全改写与损坏恢复、grep `-a`、行号索引陷阱
+- `references/type-conversion.md` —— 隐式/显式类型转换：四个转换边界、`u8*u8` 只出 8 位、
+  窄实参喂 32 位形参的 `left operand too short`、double 常量触发 `__fs2ulong`
 - `references/common-errors.md` —— 报错 → 根因 → 改法 对照表（A~H 八类）
 - `references/example-pxs-project.md` —— **实例**：PXS-FS12 / PXS-FD07 的代码架构（状态机、
   事件位、休眠、MITOU/USB 优先级）、PWM 通道与引脚对应、项目特有告警、开发日记索引
-- `scripts/gbk_edit.py` —— 字节级安全查找替换脚本（`--check` / `--dry-run`）
+- `scripts/gbk_edit.py` —— 字节级安全改写脚本（替换 / 插行 / `--replace-func` / `--delete-func` / `--verify` 体检）
+- `scripts/selftest_gbk_edit.py` —— 上面那个脚本的回归自检（70 项），改脚本后必跑

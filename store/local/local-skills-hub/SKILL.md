@@ -74,15 +74,26 @@ client 定义里写 `view_dir` 即进入**视图模式**：junction 不建到 ag
 仓库里的 `_active/<client>/`，agent 侧由使用方接过去；该 client **自动跳过安装检测**
 （视图是本机资产，与 Windows 侧装没装这个 agent 无关）。目前 **opencode** 与 **trae-plugin** 用。
 
-**两种「agent 侧接过去」的姿势**：
+**三种「agent 侧接过去」的姿势**：
 
 | 场景 | 接法 |
 |---|---|
-| skills 目录**固定**（WSL 里的 opencode） | agent 侧建一条软链，或让配置直指 `_active/<client>`（见下面 v1/v2 自举） |
-| 路径**随项目变**（VS Code 的 Trae 插件只认项目级 `<项目>/.trae/skills/`） | `pwsh scripts/link-trae-project.ps1 -Project <项目路径>`，每个项目跑一次；`-Remove` 摘掉 |
+| skills 目录**固定，且是原生配置**（WSL 里的 opencode v2） | 配置里直指 `_active/<client>`，零文件系统操作（见下面 v2 自举） |
+| skills 目录**固定，只能靠软链**（opencode v1；**Trae VS Code 插件（Remote-WSL）→ WSL 侧 `~/.marscode/skills`**） | 在 agent 那一侧 `ln -s /mnt/c/.../_active/<client> <目标>`；**目标名必须先腾空** |
+| 路径**随项目变**（Trae 的项目级 `.trae/skills/`） | `link-trae-project.ps1 -Project <项目路径>`，每个项目跑一次；`-Remove` 摘掉 |
 
-- 视图模式下 `link.ps1` 仍会顺手把 agent 的**固定** skills 目录接过去（`~/.trae/skills` 就是这么接上的）；
+> **⚠️ 通用硬规则：软链前目标名必须不存在。**
+> `ln -s 目标 链接名` 遇到**已存在的真实目录**时不会替换，而是把链接建到**目录内部**
+> （变成 `链接名/<basename>`）—— 命令不报错、`ln` 显示"成功"，但完全不生效。
+> 曾在 `~/.marscode/skills`（Trae WSL 插件）上踩过：链接被塞成 `skills/trae`，
+> Trae 一个技能都没读到。正确顺序：`mv 旧目录 旧目录.bak-<日期>` → 再 `ln -s`。
+> Windows 侧 `mklink /J`、`New-Item -ItemType Junction` 同理。
+
+- 视图模式下 `link.ps1` 仍会顺手把 agent 的**固定** skills 目录接过去（`~/.trae/skills` 就是这么接上的，
+  但它只对 **Windows 侧 Trae IDE** 有效；WSL 侧插件读 `~/.marscode/skills`，得在 WSL 里另建软链）；
   项目级没有固定路径，只能逐个项目跑脚本。
+- WSL 侧接了软链之后，**新增技能只需跑 `link.ps1`**（Windows 侧）—— 软链指向视图，视图内的 junction
+  由脚本更新，WSL 那侧不用再动。
 - `trae-plugin` 与 `opencode` 是**同一套画像 + 同一份 exclude_skills** —— 这是「两边内容同步」的实现方式：
   实体都在 `store/`，两个视图各建 junction 指过去。**改画像必须两边一起改**，否则立刻不同步。
 
@@ -111,7 +122,7 @@ pwsh scripts/link.ps1                                          # 先建视图
 cd /mnt/c/Users/<你>/.skills && ln -s "$PWD/_active/opencode" ~/.config/opencode/skills
 ```
 
-- 软链方案要求 `~/.config/opencode/skills` 必须**不存在**（`ln -s` 遇真目录不替换，会把链接建进目录里）
+- 软链方案同样受上面那条硬规则约束：`~/.config/opencode/skills` 必须**不存在**
 - 建完**新开** opencode 会话才生效（skill 列表是会话启动时快照的）
 - **Windows 原生也装了 opencode**：视图模式下 `link.ps1` 检测到 `~/.config/opencode` 在，会自动把
   `~/.config/opencode/skills` 接成指向视图的 junction —— 原生版与 WSL 版读同一份

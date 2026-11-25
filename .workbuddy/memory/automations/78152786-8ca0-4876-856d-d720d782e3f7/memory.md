@@ -26,3 +26,66 @@
 - 现场：HEAD 仍 `55d59e3`，10 个文件停在暂存区，仍 behind 1，无未决状态标记。
 - 待人工（与上次一致）：① 修上述两个 SKILL.md 合规问题或明确授权 `--no-verify` 让 commit 成功；② 之后重跑同步即可自动 rebase + push。
 - 建议：此阻塞已连续 3 次、跨 3 天不变，若用户不打算修 skill 内容，可考虑调整 audit 规则或授权跳过，否则每日同步会持续空转。
+
+## 2026-11-17（12:30 定时触发）
+- 结果：**成功**（含「已是最新」），全程未做任何补救/绕过，未用 `--no-verify`。
+- 现场已被人工处理，连续 3 次的 hook 阻塞消失：HEAD 从 `55d59e3` → `03dfd4e`（期间多出 3 个提交，含 local-skills-hub v0.23、memory 归档、Trae 接入文档），工作区干净（无改动/未跟踪/暂存），本地与 origin/master 一致。
+- 步骤 1 体检通过（无 rebase/merge/cherry-pick 标记）。步骤 2 因无改动跳过提交，未制造空提交（本次提交文件数 0）。
+- `push.ps1 -MaxTry 3`：fetch 第 1 次即成功（TLS openssl），领先 0 / 落后 0，**未 rebase**，输出「已是最新，无待推送提交」，退出码 0，push 无内容可推。
+- 回读验证：`## master...origin/master`、HEAD=`03dfd4e`、无未决状态，与脚本结论一致。
+- 注：本 memory.md 被 git 跟踪（`check-ignore` 无匹配），写此记录会产生 1 个待提交改动，下次同步会一并提交。
+
+## 2026-11-18（12:30 定时触发）
+- 结果：**部分失败** —— commit 被 pre-commit hook 拦下；push.ps1 退出码 0（「已是最新」）。全程未补救/绕过，未用 `--no-verify`。
+- 体检通过（无 rebase/merge/cherry-pick 标记）；初始 `## master...origin/master`（无 ahead/behind），工作区 8 个改动（7 改 + 1 未跟踪）。
+- `git add -A` 成功（8 文件入暂存区）；commit 被 `scripts/audit.ps1` 拦下、退出码 1、**无新提交**，HEAD 仍 `03dfd4e`。合规问题换了一批（上次的两个已修）：`local-memory-map` v0.16（正文含日期 2026-11-17、2026-11-12）、`local-sinocmcu-9959b-fw` v0.1（正文含日期 2026-11-17；含垃圾文件）、`local-skills-hub` v0.23（正文含日期 2026-11-17）。
+- `push.ps1 -MaxTry 3`：fetch 第 1 次成功（TLS openssl），领先 0 / 落后 0，**未 rebase**，输出「已是最新，无待推送提交」，退出码 0。因无新 commit 生成，push 无内容可推。
+- 回读验证：`## master...origin/master`、HEAD=`03dfd4e`、8 文件仍在暂存区、无未决状态，与脚本结论一致。
+- 待人工：修上述 3 个 SKILL.md 合规问题（或明确授权 `--no-verify`）→ 让 commit 成功 → 之后重跑同步即可自动 push。
+- 观察：hook 的「正文含日期」规则对每日新增 memory/日志类内容天然易触发，skill 一改就挡住同步；连续多日阻塞根因不同但模式一致。
+
+## 2026-11-19（12:30 定时触发）
+- 结果：**部分失败** —— commit 被 pre-commit hook 拦下；push.ps1 退出码 0（「已是最新」）。全程未补救/绕过，未用 `--no-verify`。
+- 体检通过（无 rebase/merge/cherry-pick 标记）；初始 `## master...origin/master`（无 ahead/behind），工作区 10 个改动（9 改 + 1 未跟踪）。
+- `git add -A` 成功（10 文件入暂存区，含 2 个新增 memory 日志）；commit 被 `scripts/audit.ps1` 拦下、退出码 1、**无新提交**，HEAD 仍 `03dfd4e`。合规问题 2 项：`local-memory-map` v0.16（正文含日期 2026-11-17、2026-11-12）、`local-skills-hub` v0.23（正文含日期 2026-11-17）。11-18 报的 `local-sinocmcu-9959b-fw` 已修、本次 ok。
+- `push.ps1 -MaxTry 3`：fetch 第 1 次成功（TLS openssl），领先 0 / 落后 0，**未 rebase**，输出「已是最新，无待推送提交」，退出码 0。因无新 commit，push 无内容可推。
+- 回读验证：`## master...origin/master`、HEAD=`03dfd4e`、10 文件仍在暂存区、无未决状态，与脚本结论一致。
+- 待人工：修上述 2 个 SKILL.md 合规问题（或明确授权 `--no-verify`）→ 让 commit 成功 → 之后重跑同步即可自动 push。
+- 注：本 memory.md 被 git 跟踪，写此记录会产生新的待提交改动，下次同步会一并提交。
+
+## 2026-11-20（12:30 定时触发）
+- 结果：**部分失败** —— commit 被 pre-commit hook 拦下；push.ps1 退出码 0（「已是最新」）。全程未补救/绕过，未用 `--no-verify`。
+- 体检通过（无 rebase/merge/cherry-pick 标记）；初始 `## master...origin/master`（无 ahead/behind），工作区 13 处改动（含 2 个未跟踪：`.txt`、`2026-11-20.md`）。
+- `git add -A` 成功（13 文件入暂存区）；commit 被 `scripts/audit.ps1` 拦下、退出码 1、**无新提交**，HEAD 仍 `03dfd4e`。合规问题 2 项：`local-memory-map` v0.16（正文含日期 2026-11-17、2026-11-12）、`local-skills-hub` v0.23（正文含日期 2026-11-17）——与 11-19 完全相同，已连续 2 天未修。
+- `push.ps1 -MaxTry 3`：fetch 第 1 次成功（TLS openssl），领先 0 / 落后 0，**未 rebase**，输出「已是最新，无待推送提交」，退出码 0。因无新 commit，push 无内容可推。
+- 回读验证：`## master...origin/master`、HEAD=`03dfd4e`、left/right=0 0、13 文件仍在暂存区、无未决状态，与脚本结论一致。
+- 待人工：修上述 2 个 SKILL.md 合规问题（或明确授权 `--no-verify`）→ 让 commit 成功 → 之后重跑同步即可自动 push。
+- 观察：出现新的可疑未跟踪文件 `.txt`（内容是「★ 诊断 C (验证完删)：记录 ISR 累加分支…」临时诊断片段），本次按指令被 `add -A` 一并暂存、未筛选；若非预期纳入，建议人工检查处理。
+- 注：本 memory.md 被 git 跟踪，写此记录会产生新的待提交改动，下次同步会一并提交。
+
+## 2026-11-23（10:01 触发）
+- 结果：**失败** —— commit 被 pre-commit hook 拦下，且 fetch 网络不通，push 未执行。全程未补救/绕过，未用 `--no-verify`。
+- 体检通过（无未决状态）；`## master...origin/master`（0/0，但 fetch 失败故远端引用未刷新）；工作区 17 处改动（含 3 个未跟踪：`2026-11-23.md`、`type-conversion.md`、`selftest_gbk_edit.py`）。
+- `git add -A` 成功（17 文件入暂存区）；commit 被 `scripts/audit.ps1` 拦下、退出码 1、无新提交，HEAD 仍 `03dfd4e`。合规问题 2 项（与 11-19/11-20 相同，已连续 3 天）：`local-memory-map` v0.16（正文含日期 2026-11-17、2026-11-12）、`local-skills-hub` v0.23（正文含日期 2026-11-17）。
+- `push.ps1 -MaxTry 3`：fetch 3 次全失败（openssl/schannel/openssl），`Failed to connect to github.com port 443 after 21192 ms`，退出码 1，rebase/push 均未执行。与 11-13 网络故障同类。
+- 回读验证：HEAD=`03dfd4e`、left/right=0 0、17 文件在暂存区、无未决状态。
+- 待人工：① 修上述 2 个 SKILL.md 合规问题或明确授权 `--no-verify`；② 恢复 github.com 连通后重跑同步。
+
+## 2026-11-23（12:30 定时触发，当日第二次）
+- 结果：**失败** —— commit 被 pre-commit hook 拦下；push.ps1 因工作区脏主动中止 rebase，退出码 1，push 未执行。全程未补救/绕过，未用 `--no-verify`。
+- 体检通过（无未决状态）；工作区 17 处改动（与 10:01 那次同一批，均仍在暂存区）。
+- `git add -A` 成功（17 文件）；commit 被 `scripts/audit.ps1` 拦下、退出码 1、无新提交，HEAD 仍 `03dfd4e`。合规问题 2 项（与 11-19/11-20/11-23-10:01 相同，已连续多日）：`local-memory-map` v0.16（正文含日期 2026-11-17、2026-11-12）、`local-skills-hub` v0.23（正文含日期 2026-11-17）。
+- `push.ps1 -MaxTry 3`：网络已恢复，fetch 第 1 次成功（TLS openssl）；**新情况：远端被推进，本地领先 0 / 落后 4**（origin/master 新增 `a5b8fcb`/`d3a35e6`/`c812eb6`/`ce6602a`，多为 11-22 之后的人工改动）。因工作区有未提交改动，脚本自身保护中止 rebase、退出码 1，push 未执行。
+- 回读验证：`## master...origin/master [behind 4]`、left/right=0 4、HEAD=`03dfd4e`、17 文件在暂存区、无未决状态。
+- 待人工：① 修上述 2 个 SKILL.md 合规问题或明确授权 `--no-verify` → 让 commit 成功；② 之后重跑同步即可自动 rebase 4 个远端提交 + push。注意 rebase 会重放本地提交到本地这一批 17 文件之上，冲突需人工判断。
+- 注：本 memory.md 被 git 跟踪，写此记录会产生新的待提交改动（下次一并提交）。
+
+## 2026-11-24（12:30 定时触发）
+- 结果：**失败** —— commit 被 pre-commit hook 拦下；push.ps1 因工作区脏主动中止 rebase，退出码 1，push 未执行。全程未补救/绕过，未用 `--no-verify`。
+- 体检通过（无 rebase/merge/cherry-pick 未决标记）；初始 `## master...origin/master [behind 4]`，HEAD=`03dfd4e`，工作区 18 处改动（含 1 个未跟踪 `.workbuddy/memory/2026-11-24.md`）。
+- `git add -A` 成功（18 文件入暂存区）；commit 被 `scripts/audit.ps1` 拦下、退出码 1、**无新提交**。合规问题 3 项：`local-memory-map` v0.16（正文含日期 2026-11-17、2026-11-12）、`local-skills-hub` v0.23（正文含日期 2026-11-17）——两项与 11-19 起连续多日相同、未修；新增 `local-sinocmcu-9959b-fw` v0.1（正文含日期 2026-11-24）。
+- `push.ps1 -MaxTry 3`：fetch 第 1 次即成功（TLS openssl），领先 0 / 落后 4；因工作区有未提交改动，脚本自身保护中止 rebase、退出码 1，push 未执行。与 11-23-12:30 完全同型。
+- 回读验证：`## master...origin/master [behind 4]`、left/right=0 4、HEAD=`03dfd4e`、18 文件在暂存区、无未决状态，与脚本结论一致。
+- 待人工：① 修上述 3 个 SKILL.md 合规问题或明确授权 `--no-verify` → 让 commit 成功；② 之后重跑同步即可自动 rebase 4 个远端提交 + push（rebase 冲突需人工判断）。
+- 观察：hook 拦截已连续多日；「正文含日期」规则对 skill 内容里当日/近日日期天然敏感，本次 `local-sinocmcu-9959b-fw` 因写入 2026-11-24 当场被挡。
+- 注：本 memory.md 被 git 跟踪，写此记录会产生新的待提交改动（下次一并提交）。
