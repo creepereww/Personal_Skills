@@ -89,3 +89,12 @@
 - 待人工：① 修上述 3 个 SKILL.md 合规问题或明确授权 `--no-verify` → 让 commit 成功；② 之后重跑同步即可自动 rebase 4 个远端提交 + push（rebase 冲突需人工判断）。
 - 观察：hook 拦截已连续多日；「正文含日期」规则对 skill 内容里当日/近日日期天然敏感，本次 `local-sinocmcu-9959b-fw` 因写入 2026-11-24 当场被挡。
 - 注：本 memory.md 被 git 跟踪，写此记录会产生新的待提交改动（下次一并提交）。
+
+## 2026-11-25（12:30 定时触发）
+- 结果：**部分成功** —— commit / fetch / rebase 均成功，push 3 次失败（退出码 1），现场保持、未补救、未用 `--no-verify`。
+- 体检通过（无 rebase/merge/cherry-pick 未决标记）；初始 `## master...origin/master [behind 4]`、HEAD=`03dfd4e`，工作区 20 处改动（含 1 个未跟踪 `.workbuddy/memory/2026-11-25.md`）。
+- `git add -A` + commit 成功：pre-commit `audit.ps1` 检查 21 个 skill 全部 `ok` —— 连续多日的「正文含日期」阻塞已被人工修复。提交 `e592d7e`，20 files / +2186 -137（主要：7 个新增 memory 日志、`gbk_edit.py` +789、新增 `selftest_gbk_edit.py` +365、新增 `type-conversion.md`、4 个 SKILL.md / routing.json / preferences.md / `.txt`）。
+- `push.ps1 -MaxTry 3`：fetch 第 1 次成功（openssl）；远端已推进 → 领先 1 / 落后 9；rebase 成功重放，本地提交哈希由 `e592d7e` 变为 `aa3b8e3`（基于 origin/master `34b5fa1`）；push 三次（openssl/schannel/openssl）全失败，日志 `FAIL push 失败（试了 3 次）：` 之后**无任何错误文本**（`$p.Text` 为空，静默 exit 128 型），脚本未判定 `$script:Hijacked`，故未走「预置 Basic 认证头」兜底。
+- 回读验证：`## master...origin/master [ahead 1]`、left/right=0 1、工作区干净、无未决状态、无冲突标记。
+- 待人工：排查 push 静默失败（GitHub token/凭证是否过期、本地 GitHub 加速/反代、网络），恢复后重跑同步推这 1 个提交；不要 force push。日志在 `$env:TEMP\skills-push-last.log`（588B，与 stdout 一致，无更多细节）。
+- 注：本 memory.md 被 git 跟踪，写此记录产生 1 个待提交改动，下次同步一并提交。
