@@ -12,6 +12,17 @@ version: v0.6
 
 ## 范围与边界
 
+> **⛔ 只适用于 SinoMCU 8 位（自研内核，`IOP/OEP/PUP/PDP` 那套）。**
+> **换到 ARM Cortex-M（PY32F030 / STM32 / 任何带 MODER/PUPDR/AFR 的片子）时：**
+> - ✅ 可以沿用本 skill 的**口径**：`pins.csv` 列定义、`init` 按负载有效电平判定、
+>   未用 IO 处理、中断宏命名纪律、宏名一致性自检
+> - ❌ **不能复用** `scripts/gpio_gen.py` 与 `templates/*.tpl` —— 它们写死了 `IOP/OEP/PUP/PDP`
+>   整字节赋值，而 ARM 侧是 `MODER/PUPDR/OTYPER/OSPEEDR`（2bit 每脚）+ `AFRL/AFRH`（4bit 复用号）
+>   + `RCC` 时钟门控 + `EXTI/EXTICR/NVIC`，**结构完全不同，改参数也救不回来**
+> - ❌ **不能复用寄存器位序反推**：两边位序、方向编码（`OEP` 1=out vs `MODER` 01=out）都不一样
+>
+> 判据一句话：**表可以抄，脚本和模板不能抄。**
+
 > **⛔ 交付物白名单（唯一允许生成的文件内容）**
 >
 > **A 类（IO 层）**：`INIT_GPIO()`、输入/输出宏、LED 查理复用线宏、`SMOKE_PWM_*`
