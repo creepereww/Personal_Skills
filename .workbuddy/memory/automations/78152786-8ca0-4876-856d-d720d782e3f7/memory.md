@@ -107,3 +107,12 @@
 - 回读验证：`## master...origin/master [ahead 2]`、left/right=2 0、工作区干净、无未决状态；待推 2 个提交：`87e7419`、`aa3b8e3`。
 - 待人工：排查 push 静默失败（GitHub token/凭证、本地 GitHub 加速/反代、网络），恢复后重跑同步推这 2 个提交；不要 force push。日志 `$env:TEMP\skills-push-last.log`（与 stdout 一致，无更多细节）。已连续 2 天同型失败。
 - 注：本 memory.md 被 git 跟踪，写此记录产生 1 个待提交改动，下次同步一并提交。
+
+## 2026-11-27（12:30 定时触发）
+- 结果：**部分成功** —— commit / fetch 成功，push 3 次失败（退出码 1）；现场保持、未补救、未用 `--no-verify`。与 11-25 / 11-26 同型（静默 push 失败），已连续 3 天。
+- 体检通过（无 rebase/merge/cherry-pick 标记）；初始 `## master...origin/master [ahead 2]`、HEAD=`87e7419`，工作区 2 处改动（本 memory.md 的 11-26 记录、`store/local/local-sinocmcu-8bit-codegen/SKILL.md`）。
+- `git add -A` + commit 成功：audit.ps1 检查 22 个 skill 全部 ok。提交 `9479e1b`，2 files / +20（上述两个文件）；提交后 `[ahead 3]`。
+- `push.ps1 -MaxTry 3`：fetch 第 1 次成功（openssl）；领先 3 / 落后 0，**未 rebase**；push 三次（openssl/schannel/openssl）全失败，`FAIL push 失败（试了 3 次）：` 后无任何错误文本，脚本未走 Basic 认证头兜底。日志 `$env:TEMP\skills-push-last.log`（15 行，与 stdout 一致，无更多细节）。
+- 回读验证：`## master...origin/master [ahead 3]`、left/right=3 0、HEAD=`9479e1b`、工作区干净、无未决状态。待推 3 个提交：`9479e1b`、`87e7419`、`aa3b8e3`。
+- 待人工：排查 push 静默失败（GitHub token/凭证是否过期、本地 GitHub 加速/反代、网络），恢复后重跑同步推这 3 个提交；不要 force push。
+- 注：本 memory.md 被 git 跟踪，写此记录产生 1 个待提交改动，下次同步一并提交。

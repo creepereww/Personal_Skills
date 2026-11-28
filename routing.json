@@ -2,83 +2,121 @@
   "_comment": "挂载路由表。clients 是各 agent 的 skills 目录；mode=junction 走目录联接，mode=extraDirs 走原生配置（不建联接）。clients.<name>.view_dir 可选：写了即进入「视图模式」——junction 建到仓库里的视图目录（而非 agent 的 skills 目录），供跑在 junction 够不着处（如 WSL）的 agent 由使用方在 agent 侧建一条软链接入；该 client 自动跳过安装检测（视图是本机资产，与 Windows 侧装没装无关）。",
   "_version": 7,
   "_detect_doc": "每个 client 可写 detect 控制「这台机器装没装」的判定。不写 detect -> 默认看 skills 目录的父目录在不在（装了 agent 就会建自己的配置根）。detect=[] -> 不探测、永远视为已装。detect_any=true -> 多路径任一存在即可。装了才挂，没装跳过，除非跑 link.ps1 时加 -Force。",
-
   "_machine_doc": "store/machine/<主机名>/ 下每台机器一份档案，link.ps1 只挂与本机 %COMPUTERNAME% 匹配（大小写不敏感）的那个。host_aliases 把某个主机名指向另一个 machine 目录：过渡期（主机名改了没重启）用完请删；若因主机名含下划线等目录名非法字符而长期需要，则不要删。",
-
   "_groups_doc": "挂载怎么决定：① 技能按用途归入 groups 的某个组；② 每个 agent 用 clients.<name>.groups 声明画像（要哪些组，[\"*\"]=全部组），它只挂画像所含组里的技能；③ skills 段可对单个技能做精确覆盖（优先级最高）；④ 未归组的技能回退 defaults.clients。画像支持否定项：「[\"*\"] + \"!组名\"」= 全部组但排除这些组。⑤ clients.<name>.exclude_skills 声明该 agent 排除哪些单个技能（组要、但组里个别技能对它无用）—— 优先级仅次于 ③，machine 档也受它约束。运行期临时改画像用 link.ps1 -OverrideGroups \"<client>=<组1,组2|*|!组>\"（不写盘，下次普通 link 即还原）。machine 档不归组，按主机名单独挂给所有 client（除非被 exclude_skills 排除）。",
-
   "host_aliases": {
     "_comment": "把某个主机名指向一个 machine 目录。两种用途：① 主机名改了但还没重启的过渡期（用完删）；② 主机名含 skill 目录命名正则禁止的字符（如 `_`），目录名只能改用 `-`，此时是长期设施、别删。",
     "WGC_MACHINE": "wgc-machine",
     "_WGC_MACHINE_note": "长期：主机名 WGC_MACHINE 含下划线，而 skill 目录命名正则 ^[a-z0-9]+(-[a-z0-9]+)*$ 禁止下划线，目录只能叫 wgc-machine，靠这条别名对齐。不要删。"
   },
-
   "groups": {
     "_comment": "功能分组：技能按用途归组，client 的画像（clients.<name>.groups）声明它要哪些组。写成 [\"*\"] = 全部组。优先级：skills 段单点例外 > 本分组 > defaults.clients 兜底。每个技能只应归一个组；machine 档不归组，按主机名单独挂给所有 client。",
-
     "core": {
       "label": "通用协作规则",
       "why": "换台机器、换个 agent 都成立的工作方式与硬约束，每个 agent 都该有（机器档案不归组，按主机名自动挂给所有 client）。local-memory-todo-harvest 也在这里：它扫的是各 agent 自己的记忆目录，哪个 agent 被要求「归集待办」都能跑（只有写云表那一步回 WorkBuddy）",
-      "skills": ["local-skills-hub", "local-script-first", "local-plan-first-superpowers", "local-memory-map", "local-windows-shell-conventions", "local-memory-todo-harvest"]
+      "skills": [
+        "local-skills-hub",
+        "local-script-first",
+        "local-plan-first-superpowers",
+        "local-memory-map",
+        "local-windows-shell-conventions",
+        "local-memory-todo-harvest"
+      ]
     },
     "skill-dev": {
       "label": "技能开发",
       "why": "创建/整理 skill 时才用，日常对话不必常驻",
-      "skills": ["local-skill-creator-anthropics-skills", "local-neat-freak-lite-khazix-skills"]
+      "skills": [
+        "local-skill-creator-anthropics-skills",
+        "local-neat-freak-lite-khazix-skills"
+      ]
     },
     "eda": {
       "label": "硬件 / EDA 设计",
       "why": "立创EDA/EasyEDA 领域：只读审查走 design-review、建板改板走 board-build、元器件采购加购走 bom-purchase；只给做硬件设计的 agent。取数用的 easyeda-agent-connector 已随嵌入式链路移到 embedded 组（2026-11-16，它读的是网表，服务于代码生成）",
-      "skills": ["local-jlceda-design-review", "local-jlceda-board-build", "local-lcsc-bom-purchase"]
+      "skills": [
+        "local-jlceda-design-review",
+        "local-jlceda-board-build",
+        "local-lcsc-bom-purchase"
+      ]
     },
     "embedded": {
       "label": "嵌入式编程",
-      "why": "MCU 固件开发（用户 2026-11-16 指定单独成组）：四个 skill 覆盖全链路 —— easyeda-agent-connector（读嘉立创网表）→ local-sinocmcu-datasheets（查寄存器/引脚/电气参数）→ local-sinocmcu-8bit-codegen（网表生成 IO/屏幕驱动代码）→ local-sinocmcu-9959b-fw（改固件工程的通用规则：GBK 安全改写、SDCC 宏与续行、编译验证、asm diff）。原项目级 `Sino_Projects/.opencode/skills/sino-mcus-fw` 已收编为最后一个 skill（去项目化）",
-      "skills": ["easyeda-agent-connector", "local-sinocmcu-datasheets", "local-sinocmcu-8bit-codegen", "local-sinocmcu-9959b-fw"]
+      "why": "MCU 固件开发（用户 2026-11-16 指定单独成组）：四个 skill 覆盖全链路 —— easyeda-agent-connector（读嘉立创网表）→ local-sinocmcu-datasheets（查寄存器/引脚/电气参数）→ local-sinocmcu-8bit-codegen（网表生成 IO/屏幕驱动代码）→ local-sinocmcu-9959b-fw（改固件工程的通用规则：GBK 安全改写、SDCC 宏与续行、编译验证、asm diff）。原项目级 `Sino_Projects/.opencode/skills/sino-mcus-fw` 已收编为最后一个 skill（去项目化）；local-py32f030-fw-gen（PY32F030 LL 固件生成：网表→引脚表→board_config/gpio/key/interrupt + 两份接口文档，含 QFN24 全引脚 AF 参考与自检脚本）。",
+      "skills": [
+        "easyeda-agent-connector",
+        "local-sinocmcu-datasheets",
+        "local-sinocmcu-8bit-codegen",
+        "local-sinocmcu-9959b-fw",
+        "local-py32f030-fw-gen"
+      ]
     },
     "file-ops": {
       "label": "文件整理",
       "why": "批量文件/照片盘点、查重、归类，偏个人场景",
-      "skills": ["local-file-dedup-organize", "local-photo-dedup-review", "local-phone-export-archive"]
+      "skills": [
+        "local-file-dedup-organize",
+        "local-photo-dedup-review",
+        "local-phone-export-archive"
+      ]
     },
     "media": {
       "label": "视频转录",
       "why": "B站视频转文字稿，偏个人内容消费",
-      "skills": ["local-bilibili-transcribe"]
+      "skills": [
+        "local-bilibili-transcribe"
+      ]
     },
     "desktop-kb": {
       "label": "桌面 / 知识库",
       "why": "Rainmeter 皮肤开发与单文件 HTML 知识库维护，低频专业场景",
-      "skills": ["local-rainmeter-skin-dev", "local-html-kb-maintain"]
+      "skills": [
+        "local-rainmeter-skin-dev",
+        "local-html-kb-maintain"
+      ]
     },
     "cloud": {
       "label": "云端接入",
       "why": "网盘/MCP 一次性接入流程，接完即低频",
-      "skills": ["local-cloud-drive-mcp-onboarding"]
+      "skills": [
+        "local-cloud-drive-mcp-onboarding"
+      ]
     },
     "quicker": {
       "label": "Quicker 动作开发",
       "why": "制作 Quicker 动作（组合动作 JSON / Roslyn 脚本）；都要本机 Quicker + 一个中转动作才跑得通，只有真在写 Quicker 动作的 agent 用得上",
-      "skills": ["qk-action-creator", "quicker-skill"]
+      "skills": [
+        "qk-action-creator",
+        "quicker-skill"
+      ]
     },
     "wb-only": {
       "label": "WorkBuddy 专属",
       "why": "内容全是 WorkBuddy 宿主特有的（工具层输出、安全策略、shim 补丁、沙箱代理），其他 agent 读到是噪音甚至误导。记忆待办归集已改成全 agent 可跑，移到 core",
-      "skills": ["local-workbuddy-quirks"]
+      "skills": [
+        "local-workbuddy-quirks"
+      ]
     },
     "reverse": {
       "label": "逆向工程",
       "why": "分析二进制/打包产物（原生程序、.NET、Electron/JS、固件、浏览器扩展、APK）的方法论与工具链。只对需要拆成品的 agent 有意义；写代码、整理文件、查资料这类 agent 挂上纯属噪音。自带强制合规前置校验",
-      "skills": ["reverse-engineer-anything"]
+      "skills": [
+        "reverse-engineer-anything"
+      ]
     }
   },
-
   "clients": {
     "workbuddy": {
       "dir": "%USERPROFILE%\\.workbuddy\\skills",
       "mode": "junction",
       "enabled": true,
-      "groups": ["*", "!file-ops", "!media", "!desktop-kb", "!cloud"],
+      "groups": [
+        "*",
+        "!file-ops",
+        "!media",
+        "!desktop-kb",
+        "!cloud"
+      ],
       "_groups_note": "工作向 = 全部组减去生活类（file-ops/media/desktop-kb/cloud）。用否定写法：当主 agent 跑探索，以后新增/未归组技能会自动先挂到 WorkBuddy，跑稳定再归组分配给别的 agent",
       "detect": [],
       "_detect_note": "宿主自身，永远视为已装（detect=[] 跳过探测）",
@@ -88,9 +126,14 @@
       "dir": "%USERPROFILE%\\.agents\\skills",
       "mode": "junction",
       "enabled": true,
-      "groups": ["*"],
+      "groups": [
+        "*"
+      ],
       "_groups_note": "全能：全部组都挂（用户指定，先按全能弄）",
-      "detect": ["%USERPROFILE%\\.zcode", "%USERPROFILE%\\.agents"],
+      "detect": [
+        "%USERPROFILE%\\.zcode",
+        "%USERPROFILE%\\.agents"
+      ],
       "detect_any": true,
       "_detect_note": "~/.agents/skills 是公共位，父目录不等于「装了 ZCode」；故用 ~/.zcode 或 ~/.agents 判是否装过",
       "note": "唯一认 ~/.agents/skills 公共位的 agent（黑盒实测确认）。它同时也扫 ~/.zcode/skills"
@@ -100,11 +143,28 @@
       "view_dir": "_active/opencode",
       "mode": "junction",
       "enabled": true,
-      "groups": ["core", "eda", "embedded"],
+      "groups": [
+        "core",
+        "eda",
+        "embedded"
+      ],
       "_groups_note": "编程向（用户 2026-11-05 指定，2026-11-16 加 embedded）：core 的干活方式 + EDA 取数 + 嵌入式代码生成，其余整组不挂（skill-dev 做 skill 时才用、cloud 网盘接入一次性）",
-      "exclude_skills": ["local-skills-hub", "local-memory-map", "local-windows-shell-conventions", "local-memory-todo-harvest", "local-jlceda-design-review", "local-jlceda-board-build", "local-lcsc-bom-purchase", "wgc-work1-px"],
+      "exclude_skills": [
+        "local-skills-hub",
+        "local-memory-map",
+        "local-windows-shell-conventions",
+        "local-memory-todo-harvest",
+        "local-jlceda-design-review",
+        "local-jlceda-board-build",
+        "local-lcsc-bom-purchase",
+        "wgc-work1-px"
+      ],
       "_exclude_note": "留下的 4 个：local-script-first、local-plan-first-superpowers（干活方式）、local-sinocmcu-8bit-codegen（embedded 组，按网表生成 MCU 代码）、easyeda-agent-connector（读网表要用）。排掉的：仓库维护规则/资产地图/Windows 路径约定（WSL 里是噪音）、local-memory-todo-harvest（记忆待办归集，2026-11-16 用户要求取消）、画板布线/硬件审查/BOM 采购（不是写代码）、本机 machine 档（Windows 侧事实）",
-      "detect": ["%USERPROFILE%\\.config\\opencode", "%APPDATA%\\npm\\node_modules\\opencode-ai", "%USERPROFILE%\\AppData\\Local\\Programs\\opencode"],
+      "detect": [
+        "%USERPROFILE%\\.config\\opencode",
+        "%APPDATA%\\npm\\node_modules\\opencode-ai",
+        "%USERPROFILE%\\AppData\\Local\\Programs\\opencode"
+      ],
       "detect_any": true,
       "_detect_note": "skills 目录原生不存在（父目录判据会误判），故显式给出配置目录/npm 包/winget 三种安装位置",
       "_view_note": "视图模式：junction 由 link.ps1 建在 _active/opencode/（只建画像内那 4 个）；WSL 侧由 opencode.jsonc 的 skills 数组直指该视图（v2 起支持绝对路径，见 local-memory-map 表①），v1 时代则是 wsl2win oc-skills 软链；Windows 侧装没装 opencode 都建视图，detect 不再作为跳过条件",
@@ -115,9 +175,22 @@
       "view_dir": "_active/trae",
       "mode": "junction",
       "enabled": true,
-      "groups": ["core", "eda", "embedded"],
+      "groups": [
+        "core",
+        "eda",
+        "embedded"
+      ],
       "_groups_note": "与 opencode 完全同画像（用户 2026-11-16 要求两边 skills 同步）：core 干活方式 + EDA 取数 + 嵌入式代码生成。改一边必须同步改另一边",
-      "exclude_skills": ["local-skills-hub", "local-memory-map", "local-windows-shell-conventions", "local-memory-todo-harvest", "local-jlceda-design-review", "local-jlceda-board-build", "local-lcsc-bom-purchase", "wgc-work1-px"],
+      "exclude_skills": [
+        "local-skills-hub",
+        "local-memory-map",
+        "local-windows-shell-conventions",
+        "local-memory-todo-harvest",
+        "local-jlceda-design-review",
+        "local-jlceda-board-build",
+        "local-lcsc-bom-purchase",
+        "wgc-work1-px"
+      ],
       "_exclude_note": "必须与 opencode 的 exclude_skills 逐项一致，否则两边内容立刻不同步",
       "detect": [],
       "_detect_note": "视图模式本就不做安装检测；且 Trae 插件没有可探测的固定全局配置根（它跑在 VS Code 里）",
@@ -127,9 +200,15 @@
       "dir": "%USERPROFILE%\\DoubaoWork\\skills",
       "mode": "junction",
       "enabled": true,
-      "groups": ["core", "file-ops", "desktop-kb"],
+      "groups": [
+        "core",
+        "file-ops",
+        "desktop-kb"
+      ],
       "_groups_note": "生活向：通用规则 + 文件整理 + 桌面/知识库；不挂 EDA / 技能开发 / 云端（视频转录与网盘接入归 qoder）",
-      "detect": ["%USERPROFILE%\\DoubaoWork"],
+      "detect": [
+        "%USERPROFILE%\\DoubaoWork"
+      ],
       "_detect_note": "豆包工作会建 ~/DoubaoWork 配置根",
       "note": "豆包工作的技能根目录（黑盒实测确认可识别）"
     },
@@ -137,9 +216,15 @@
       "dir": "%USERPROFILE%\\.qoder\\skills",
       "mode": "junction",
       "enabled": true,
-      "groups": ["core", "media", "cloud"],
+      "groups": [
+        "core",
+        "media",
+        "cloud"
+      ],
       "_groups_note": "专项向：只做视频转录 + 网盘接入（+通用规则）；不挂开发/EDA/文件整理/桌面知识库",
-      "detect": ["%USERPROFILE%\\.qoder"],
+      "detect": [
+        "%USERPROFILE%\\.qoder"
+      ],
       "_detect_note": "国际版配置根。skills 目录默认不预建，但配置根 ~/.qoder 存在即说明装过（父目录判据成立）",
       "note": "官方确认用户级 ~/.qoder/skills/{name}/SKILL.md（docs.qoder.com/cli/Skills）。同名时用户级覆盖项目级，首次 link 会自动建 skills/"
     },
@@ -147,9 +232,15 @@
       "dir": "%USERPROFILE%\\.qoder-cn\\skills",
       "mode": "junction",
       "enabled": true,
-      "groups": ["core", "media", "cloud"],
+      "groups": [
+        "core",
+        "media",
+        "cloud"
+      ],
       "_groups_note": "跟随 qoder（专项向）：视频转录 + 网盘接入",
-      "detect": ["%USERPROFILE%\\.qoder-cn"],
+      "detect": [
+        "%USERPROFILE%\\.qoder-cn"
+      ],
       "_detect_note": "CN 版（阿里云 Lingma）配置根是 ~/.qoder-cn，与国际版不同；两条分开注册，没装的那条自动跳过",
       "note": "与国际版是两条产品线，目录不同，别混。本机装的是国际版，这条会被自动跳过"
     },
@@ -157,25 +248,34 @@
       "dir": "%USERPROFILE%\\.qclaw\\skills",
       "mode": "extraDirs",
       "enabled": false,
-      "detect": ["%USERPROFILE%\\.qclaw"],
+      "detect": [
+        "%USERPROFILE%\\.qclaw"
+      ],
       "config": "%USERPROFILE%\\.qclaw\\openclaw.json",
       "note": "不纳入统一管理（用户已决定）：QClaw 那批多是它自己的预置 skill，保留其自带的 extraDirs 配置即可，本项目不接管"
     }
   },
-
   "defaults": {
-    "clients": ["workbuddy", "zcode", "opencode", "trae-plugin", "doubao", "qoder", "qoder-cn"],
+    "clients": [
+      "workbuddy",
+      "zcode",
+      "opencode",
+      "trae-plugin",
+      "doubao",
+      "qoder",
+      "qoder-cn"
+    ],
     "comment": "【仅兜底】未归入任何 groups 组的技能挂给这些 client。已归组的技能只认各自 client 的 groups 画像，不看这里；machine 档按主机名单独处理。"
   },
-
   "skills": {
     "_comment": "单点例外，优先级高于 groups。给某个技能指定精确的 client 名单（clients 数组）以覆盖它的组归属；写成空数组 = 完全不挂。多数情况改 groups 即可，这里通常留空。",
     "_example": {
-      "clients": ["workbuddy"],
+      "clients": [
+        "workbuddy"
+      ],
       "why": "示例：某技能只挂 WorkBuddy"
     }
   },
-
   "projects": {
     "_comment": "项目级规则。绝大多数 skill 不需要在这里出现。match 支持 path_glob / has_file / exclude_glob。",
     "bindings": []
