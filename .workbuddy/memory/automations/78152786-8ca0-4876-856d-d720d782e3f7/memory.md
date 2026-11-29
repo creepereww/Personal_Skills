@@ -116,3 +116,12 @@
 - 回读验证：`## master...origin/master [ahead 3]`、left/right=3 0、HEAD=`9479e1b`、工作区干净、无未决状态。待推 3 个提交：`9479e1b`、`87e7419`、`aa3b8e3`。
 - 待人工：排查 push 静默失败（GitHub token/凭证是否过期、本地 GitHub 加速/反代、网络），恢复后重跑同步推这 3 个提交；不要 force push。
 - 注：本 memory.md 被 git 跟踪，写此记录产生 1 个待提交改动，下次同步一并提交。
+
+## 2026-11-28（12:30 定时触发）
+- 结果：**部分成功** —— commit / fetch 成功，push 3 次失败（退出码 1）；现场保持、未补救、未用 `--no-verify`。与 11-25/26/27 同型（静默 push 失败），已连续 4 天。
+- 体检通过（无 rebase/merge/cherry-pick 未决标记）；初始 `## master...origin/master [ahead 3]`、HEAD=`9479e1b`，工作区 5 处改动（3 改 + 2 未跟踪：`local-jlceda-design-review/references/hw-constraints-to-firmware.md`、新目录 `local-py32f030-fw-gen/`）。
+- `git add -A` + commit 成功：audit.ps1 检查 23 个 skill 全部 ok（新增 local-py32f030-fw-gen v0.2）。提交 `cf64faa`，12 files / +1509 -39（主要：新 skill `local-py32f030-fw-gen/` 全套 SKILL.md + 3 references + 3 scripts + 2 templates、`hw-constraints-to-firmware.md`、本 memory.md、routing.json、`local-jlceda-design-review/SKILL.md`）。
+- `push.ps1 -MaxTry 3`：fetch 第 1 次成功（openssl）；领先 4 / 落后 0，**未 rebase**；push 三次（openssl/schannel/openssl）全失败，`FAIL push 失败（试了 3 次）：` 后无任何错误文本，脚本未走 Basic 认证头兜底。日志 `$env:TEMP\skills-push-last.log` 与 stdout 一致、无更多细节。
+- 回读验证：`## master...origin/master [ahead 4]`、left/right=0 4、HEAD=`cf64faa`、工作区干净、无未决状态。待推 4 个提交：`cf64faa`、`9479e1b`、`87e7419`、`aa3b8e3`。
+- 待人工：排查 push 静默失败（GitHub token/凭证是否过期、本地 GitHub 加速/反代、网络），恢复后重跑同步推这 4 个提交；不要 force push。
+- 注：本 memory.md 被 git 跟踪，写此记录产生 1 个待提交改动，下次同步一并提交。
