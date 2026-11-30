@@ -125,3 +125,13 @@
 - 回读验证：`## master...origin/master [ahead 4]`、left/right=0 4、HEAD=`cf64faa`、工作区干净、无未决状态。待推 4 个提交：`cf64faa`、`9479e1b`、`87e7419`、`aa3b8e3`。
 - 待人工：排查 push 静默失败（GitHub token/凭证是否过期、本地 GitHub 加速/反代、网络），恢复后重跑同步推这 4 个提交；不要 force push。
 - 注：本 memory.md 被 git 跟踪，写此记录产生 1 个待提交改动，下次同步一并提交。
+
+## 2026-11-29（12:30 定时触发）
+- 结果：**部分成功** —— commit / fetch 成功，push 3 次失败（退出码 1）；现场保持、未补救、未用 `--no-verify`。已连续 5 天 push 失败。
+- 与前 4 天不同：本次 push 有**明确错误** `fatal: unable to access 'https://github.com/creepereww/Personal_Skills.git/': Recv failure: Connection was reset`（非「FAIL push 失败」后空文本的静默 exit 128 型），指向网络层连接被重置，而非凭证问题。
+- 体检通过（无 rebase/merge/cherry-pick 未决标记）；初始 `## master...origin/master [ahead 4]`、HEAD=`cf64faa`，工作区 1 处改动（本 memory.md 的 11-28 记录）。
+- `git add -A` + commit 成功：audit.ps1 检查 23 个 skill 全部 ok。提交 `afb8d9e`，1 file / +9；提交后 `[ahead 5]`。
+- `push.ps1 -MaxTry 3`：fetch 第 1 次成功（openssl）；领先 5 / 落后 0，**未 rebase**；push 三次（openssl/schannel/openssl）全失败。日志 `$env:TEMP\skills-push-last.log` 与 stdout 一致。
+- 回读验证：`[ahead 5]`、left/right=5 0、HEAD=`afb8d9e`、工作区干净、无未决状态。待推 5 个提交：`afb8d9e`、`cf64faa`、`9479e1b`、`87e7419`、`aa3b8e3`。
+- 待人工：排查 push 的 `Connection was reset`（本地 GitHub 加速/反代、代理、网络链路），恢复后重跑同步推这 5 个提交；不要 force push。
+- 注：本 memory.md 被 git 跟踪，写此记录产生 1 个待提交改动，下次同步一并提交。
