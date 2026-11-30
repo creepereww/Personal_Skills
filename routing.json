@@ -42,13 +42,17 @@
     },
     "embedded": {
       "label": "嵌入式编程",
-      "why": "MCU 固件开发（用户 2026-11-16 指定单独成组）：四个 skill 覆盖全链路 —— easyeda-agent-connector（读嘉立创网表）→ local-sinocmcu-datasheets（查寄存器/引脚/电气参数）→ local-sinocmcu-8bit-codegen（网表生成 IO/屏幕驱动代码）→ local-sinocmcu-9959b-fw（改固件工程的通用规则：GBK 安全改写、SDCC 宏与续行、编译验证、asm diff）。原项目级 `Sino_Projects/.opencode/skills/sino-mcus-fw` 已收编为最后一个 skill（去项目化）；local-py32f030-fw-gen（PY32F030 LL 固件生成：网表→引脚表→board_config/gpio/key/interrupt + 两份接口文档，含 QFN24 全引脚 AF 参考与自检脚本）。",
+      "why": "MCU 固件开发（用户 2026-11-16 指定单独成组）：四个 skill 覆盖全链路 —— easyeda-agent-connector（读嘉立创网表）→ local-sinocmcu-datasheets（查寄存器/引脚/电气参数）→ local-sinocmcu-8bit-codegen（网表生成 IO/屏幕驱动代码）→ local-sinocmcu-9959b-fw（改固件工程的通用规则：GBK 安全改写、SDCC 宏与续行、编译验证、asm diff）。原项目级 `Sino_Projects/.opencode/skills/sino-mcus-fw` 已收编为最后一个 skill（去项目化）；local-py32f030-fw-gen（PY32F030 LL 固件生成：网表→引脚表→board_config/gpio/key/interrupt + 两份接口文档，含 QFN24 全引脚 AF 参考与自检脚本）。通用工程链路（6 个上游技能归并成 4 份 fork）：local-embed-firmware（RTOS 运行期 + 调试铁律 + 硬故障分册）、local-embed-driver（寄存器/链接段/ISR 写法/重构）、local-embed-fsm（状态迁移语义）、local-huawei-c-review（条款级审计）；原 6 个 cache 实体保留但已 mount:false 作对照",
       "skills": [
         "easyeda-agent-connector",
         "local-sinocmcu-datasheets",
         "local-sinocmcu-8bit-codegen",
         "local-sinocmcu-9959b-fw",
-        "local-py32f030-fw-gen"
+        "local-py32f030-fw-gen",
+        "local-embed-firmware",
+        "local-embed-driver",
+        "local-embed-fsm",
+        "local-huawei-c-review"
       ]
     },
     "file-ops": {
@@ -243,16 +247,6 @@
       ],
       "_detect_note": "CN 版（阿里云 Lingma）配置根是 ~/.qoder-cn，与国际版不同；两条分开注册，没装的那条自动跳过",
       "note": "与国际版是两条产品线，目录不同，别混。本机装的是国际版，这条会被自动跳过"
-    },
-    "qclaw": {
-      "dir": "%USERPROFILE%\\.qclaw\\skills",
-      "mode": "extraDirs",
-      "enabled": false,
-      "detect": [
-        "%USERPROFILE%\\.qclaw"
-      ],
-      "config": "%USERPROFILE%\\.qclaw\\openclaw.json",
-      "note": "不纳入统一管理（用户已决定）：QClaw 那批多是它自己的预置 skill，保留其自带的 extraDirs 配置即可，本项目不接管"
     }
   },
   "defaults": {

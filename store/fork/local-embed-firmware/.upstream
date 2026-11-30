@@ -1,0 +1,10 @@
+upstream_repo: AmethystLuna/embedded-workbench
+upstream_path: skills/embedded-firmware-dev
+base_commit: d703980
+upstream_repo: AmethystLuna/embedded-workbench
+upstream_path: skills/debug-methodology
+base_commit: b058c1c
+upstream_repo: AmethystLuna/embedded-workbench
+upstream_path: skills/hardfault-triage
+base_commit: b058c1c
+reason: 固件运行期方法一份：FreeRTOS/ISR/异步生命周期/存储/边界分析合成正文，调试 8 铁律去重后并入，硬故障全文转 references/hardfault.md；架构原则 12 条压缩成表，与正文重复的 3/4/6/7/9 归位到对应章节。

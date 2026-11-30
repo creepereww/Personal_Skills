@@ -102,6 +102,7 @@ $entities += $machineEntities
 # 「这台机器有没有」只认 store/cache/<id>/ 在不在 —— 早先靠 registry 的 cached 字段判断，
 # 但那记的是登记那台机器的状态，在本机会得出错误结论（该字段已移除）。
 $regPath = Join-Path $root "registry.json"
+$missingRemote = @()   # mount=true 但本机没有实体目录的条目（静默丢技能的常见原因）
 if (Test-Path $regPath) {
     $reg = Get-Content $regPath -Raw -Encoding UTF8 | ConvertFrom-Json
     foreach ($r in $reg.remote) {
@@ -110,6 +111,9 @@ if (Test-Path $regPath) {
         $d = Join-Path $root "store\cache\$($r.id)"
         if (Test-Path $d) {
             $entities += [PSCustomObject]@{ Name = $r.id; Target = $d; Kind = "remote" }
+        }
+        else {
+            $missingRemote += $r.id
         }
     }
 }
@@ -214,6 +218,9 @@ function Test-ShouldMount($skillName, $kind, $clientName) {
 }
 
 $report = @()
+if ($missingRemote.Count -gt 0) {
+    $report += "⚠️ 登记 mount=true 但本机无实体（不会挂载，等于丢技能）: " + ($missingRemote -join ", ") + " —— 拉取后重跑本脚本"
+}
 $report += "entities: " + $entities.Count + " (" + (($entities | Group-Object Kind | ForEach-Object { $_.Name + ":" + $_.Count }) -join " ") + ")"
 if ($groupOrder.Count -gt 0) {
     $report += "groups: " + (($groupOrder | ForEach-Object { $_ + "(" + (@($cfg.groups.PSObject.Properties[$_].Value.skills)).Count + ")" }) -join " ")

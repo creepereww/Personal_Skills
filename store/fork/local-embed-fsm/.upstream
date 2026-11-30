@@ -1,0 +1,4 @@
+upstream_repo: AmethystLuna/embedded-workbench
+upstream_path: skills/state-machine-design
+base_commit: 2d04c6b
+reason: 状态机设计一份：正文原样保留，删去指向不存在的 dsh-model-everything 插件引用，补角色边界与上位/平级技能指引。

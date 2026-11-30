@@ -1,0 +1,4 @@
+upstream_repo: AmethystLuna/embedded-workbench
+upstream_path: skills/c-cpp-dev
+base_commit: f7fd42c
+reason: 驱动/底层 C 一份：结构与接口契约保留，MMIO/链接段/ISR 分离/naked 骨架完整搬运，重构节压缩，另吸收 embedded-patterns 的定时器生命周期三条与 lvgl-pitfalls 的绘制路径崩点摘要。

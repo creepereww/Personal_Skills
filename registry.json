@@ -92,10 +92,10 @@
       "source": "skillhub",
       "namespace": "user_6b95f8df",
       "license": "MIT",
-      "version": "1.9.0",
+      "version": "1.22.0",
       "mount": true,
       "name_patched": true,
-      "note": "【2026-10-09 已手工覆盖为官方 release v1.9.0】来源官方 skills.tar.gz，sha256 校验 PASS。SkillHub 渠道内容停于 1.2.10 —— 作者 2026-08-27 打 tag 后未再回传，中间隔 17 个 release（v1.3.0→v1.9.0），故改为从官方 release 跟踪。⚠️ 已实质脱离 SkillHub 管理：skillhub install --force 会把内容退回 1.2.10。仍需本机 easyeda CLI/daemon + EasyEDA Pro 的 .eext 连接器插件 + 开「允许外部交互」才生效，单装 SKILL.md 无用。frontmatter name 已改为与目录名一致的 easyeda-agent-connector（opencode 强制 name=目录名，否则静默加载失败）；再次覆盖后需重打此补丁"
+      "note": "【2026-10-09 已手工覆盖为官方 release v1.9.0】来源官方 skills.tar.gz，sha256 校验 PASS。SkillHub 渠道内容停于 1.2.10 —— 作者 2026-08-27 打 tag 后未再回传，中间隔 17 个 release（v1.3.0→v1.9.0），故改为从官方 release 跟踪。⚠️ 已实质脱离 SkillHub 管理：skillhub install --force 会把内容退回 1.2.10。仍需本机 easyeda CLI/daemon + EasyEDA Pro 的 .eext 连接器插件 + 开「允许外部交互」才生效，单装 SKILL.md 无用。frontmatter name 已改为与目录名一致的 easyeda-agent-connector（opencode 强制 name=目录名，否则静默加载失败）；再次覆盖后需重打此补丁 | 2026-11-29 补实体：从 SkillHub /api/v1/download 拉取 1.22.0（192 文件 3.1MB，含 library/ 拓扑与 references/）。本地补丁：frontmatter name 由 easyeda-agent 改为 easyeda-agent-connector（与目录名对齐，否则 opencode 拒收）。重下需重打。"
     },
     {
       "id": "qk-action-creator",
@@ -119,12 +119,67 @@
     {
       "id": "reverse-engineer-anything",
       "source": "skillhub",
-      "namespace": "user_6b95f8df",
+      "namespace": "user_7c16de0c",
       "license": "MIT",
-      "version": "1.1.0",
+      "version": "42.0.0",
       "mount": true,
-      "note": "逆向工程通用方法论（REA）：原生二进制/.NET/Electron-JS/固件/浏览器扩展/APK 的反编译、版本比对、架构与功能还原。作者 morluto，上游 morluto/rea v39（SKILL.md frontmatter 里 metadata.upstream 记录）。**来源是 WorkBuddy 技能市场**，marketplace skillId=skill_2110982920457535488，安装器原样落在 ~/.workbuddy/skills/ 是真实目录，2026-10-20 手工收编进 store/cache 并登记本表；保持 source=skillhub 是为了让 check-update.ps1 跳过它（无 repo/path 可查）。⚠️ 自带强制合规前置校验（须对目标有合法权利、目的不含破解/绕过 DRM），不满足会直接拒绝——见其 法律说明.md。frontmatter name 与目录名一致，opencode 可加载",
+      "note": "逆向工程通用方法论（REA）：原生二进制/.NET/Electron-JS/固件/浏览器扩展/APK 的反编译、版本比对、架构与功能还原。作者 morluto，上游 morluto/rea v39（SKILL.md frontmatter 里 metadata.upstream 记录）。**来源是 WorkBuddy 技能市场**，marketplace skillId=skill_2110982920457535488，安装器原样落在 ~/.workbuddy/skills/ 是真实目录，2026-10-20 手工收编进 store/cache 并登记本表；保持 source=skillhub 是为了让 check-update.ps1 跳过它（无 repo/path 可查）。⚠️ 自带强制合规前置校验（须对目标有合法权利、目的不含破解/绕过 DRM），不满足会直接拒绝——见其 法律说明.md。frontmatter name 与目录名一致，opencode 可加载 | 2026-11-29 补实体：拉取 42.0.0（8 文件 93KB）。修正：namespace 原登记 user_6b95f8df 是错的，实际作者 handle 为 user_7c16de0c。本地补丁：name 由中文「逆向工程REA」改为 reverse-engineer-anything；description 删去「GitHub 252,172 星标」这类会过期的数据。重下需重打。",
       "marketplace_skill_id": "skill_2110982920457535488"
+    },
+    {
+      "id": "state-machine-design",
+      "repo": "AmethystLuna/embedded-workbench",
+      "path": "skills/state-machine-design",
+      "branch": "master",
+      "license": "MIT",
+      "mount": false,
+      "note": "已置 mount:false —— 内容归并进 store/fork/local-embed-fsm，实体保留在 store/cache 作对照，确认无误后可删。原注：embedded-workbench 的子技能（作者 AmethystLuna）。状态机设计指南：Pattern A 每状态 handler + 统一错误闸门、Pattern B 函数指针表派发、Pattern C ACK 超时重试，含反模式清单；面向嵌入式 C。⚠️ 正文交叉引用同仓的 embedded-workbench / debug-methodology / embedded-firmware-dev —— 只装本技能时那几条 Skill() 指针指向的实体不存在，按缺省忽略即可"
+    },
+    {
+      "id": "c-cpp-dev",
+      "repo": "AmethystLuna/embedded-workbench",
+      "path": "skills/c-cpp-dev",
+      "branch": "master",
+      "license": "MIT",
+      "mount": false,
+      "note": "已置 mount:false —— 内容归并进 store/fork/local-embed-driver，实体保留在 store/cache 作对照，确认无误后可删。原注：embedded-workbench 的子技能（作者 AmethystLuna）。C/C++ 写法规范：结构（目录即架构）、头文件契约、实现层细节、32 位 ARM 目标特性、内存布局与重构；默认按 32 位 ARM 目标。⚠️ 同样交叉引用 embedded-workbench 的工作流门禁，缺省忽略"
+    },
+    {
+      "id": "embedded-firmware-dev",
+      "repo": "AmethystLuna/embedded-workbench",
+      "path": "skills/embedded-firmware-dev",
+      "branch": "master",
+      "license": "MIT",
+      "mount": false,
+      "note": "已置 mount:false —— 内容归并进 store/fork/local-embed-firmware，实体保留在 store/cache 作对照，确认无误后可删。原注：embedded-workbench 的子技能（作者 AmethystLuna）。固件开发层：FreeRTOS 任务与 ISR 边界、NVM 存储、异步生命周期、边界分析、架构原则，另带三份 references（architecture-principles / embedded-patterns / lvgl-pitfalls）。⚠️ 交叉引用 embedded-workbench 的工作流门禁，缺省忽略"
+    },
+    {
+      "id": "debug-methodology",
+      "repo": "AmethystLuna/embedded-workbench",
+      "path": "skills/debug-methodology",
+      "branch": "master",
+      "license": "MIT",
+      "mount": false,
+      "note": "已置 mount:false —— 内容归并进 store/fork/local-embed-firmware，实体保留在 store/cache 作对照，确认无误后可删。原注：embedded-workbench 的子技能（作者 AmethystLuna）。调试方法论：8 条铁律 + 修复原则，另带一轮 7 轮迭代调试实战案例（references/iterative-debug-case-study.md）。管「怎么排查」而非「怎么设计」，与 embedded 组其余技能互补"
+    },
+    {
+      "id": "hardfault-triage",
+      "repo": "AmethystLuna/embedded-workbench",
+      "path": "skills/hardfault-triage",
+      "branch": "master",
+      "license": "MIT",
+      "mount": false,
+      "note": "已置 mount:false —— 内容归并进 store/fork/local-embed-firmware，实体保留在 store/cache 作对照，确认无误后可删。原注：embedded-workbench 的子技能（作者 AmethystLuna）。Cortex-M 硬故障排查：故障寄存器（CFSR/HFSR/MMFAR/BFAR）解读、异常栈帧还原、PC 到源码定位、根因分类。仅在真的上板调试或看崩溃现场时有用"
+    },
+    {
+      "id": "huawei-c-code-review",
+      "source": "skillhub",
+      "namespace": "user_fbb6e873",
+      "license": "NONE",
+      "version": "1.0.0",
+      "mount": false,
+      "description_patched": true,
+      "note": "已置 mount:false —— 内容归并进 store/fork/local-huawei-c-review，实体保留在 store/cache 作对照，确认无误后可删。原注：华为 C 语言编程规范审查技能：蒸馏自《C语言编程规范》DKBA 2826-2011.5，139 条（原则 21 / 规则 68 / 建议 50）按「规则-建议-原则」定级，冲突用质量属性优先级轴裁决（正确性 > 简洁性 > 可维护性 > 可靠性 > 可测试性 > 性能 > 可移植性 > 个人习惯）。主文件只做定级/路由，细则拆在 references/ 六份分册里渐进披露。⚠️ 分册里的「行号」指向 `_source/fulltext.txt`，该文件未随包发布，无法回溯原文；来源是内部密级资料，作者已做组织信息脱敏。**来源是 SkillHub 直发**（community，用户 user_fbb6e873，未认证），本机手工从 /api/v1/download 拉取后放入 store/cache，没有 lock 记录，check-skillhub-update.sh 不会跟踪它的版本。**本地已打两处补丁**：① frontmatter name 从中文「华为C语言代码规范」改成 huawei-c-code-review（原值与目录名不一致，opencode 命名校验会拒收）；② description 收窄成「合规审计/条款定级」，删掉泛词 C代码审查 / code review / 代码重构，让给 c-cpp-dev，避免泛 review 时两个技能同时触发给同类建议。重新下载后需重打这两处"
     }
   ],
   "notes": [

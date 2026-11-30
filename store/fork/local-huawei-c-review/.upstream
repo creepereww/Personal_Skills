@@ -1,0 +1,4 @@
+upstream_source: skillhub @user_fbb6e873/huawei-c-code-review
+upstream_version: 1.0.0 (内部 2.0.1)
+upstream_origin: 《C语言编程规范》DKBA 2826-2011.5
+reason: 条款级审计一份：六份分册合并为三份（结构/安全/构建）并删去指向未发布 _source/fulltext.txt 的行号列；name 由中文改为目录名；description 收窄到合规审计与条款定级，泛 review 让给驱动与固件。
