@@ -135,3 +135,13 @@
 - 回读验证：`[ahead 5]`、left/right=5 0、HEAD=`afb8d9e`、工作区干净、无未决状态。待推 5 个提交：`afb8d9e`、`cf64faa`、`9479e1b`、`87e7419`、`aa3b8e3`。
 - 待人工：排查 push 的 `Connection was reset`（本地 GitHub 加速/反代、代理、网络链路），恢复后重跑同步推这 5 个提交；不要 force push。
 - 注：本 memory.md 被 git 跟踪，写此记录产生 1 个待提交改动，下次同步一并提交。
+
+## 2026-11-30（12:30 定时触发）
+- 结果：**失败（网络层）** —— fetch 3 次全失败，退出码 1；rebase / push 均未执行。现场保持，未补救、未用 `--no-verify`。
+- 重要状态变化：连续 5 天积压的待推提交已全部上线（此前 `afb8d9e`/`cf64faa`/`9479e1b`/`87e7419`/`aa3b8e3` 现均在 origin/master 上），并新增 `aac5b64`（归档 11-29 记录）。本次初始 HEAD=`aac5b64`、`## master...origin/master`、left/right=0 0、工作区干净（无改动/未跟踪/暂存）。
+- 体检通过（无 rebase/merge/cherry-pick 未决标记）。步骤 2 因无改动跳过提交，本次提交文件数 0、无 commit 短哈希、未制造空提交。
+- `push.ps1 -MaxTry 3`：fetch 三次（openssl/schannel/openssl）全失败，`FAIL fetch 失败（试了 3 次）: fatal: unable to access 'https://github.com/creepereww/Personal_Skills.git/': Failed to connect to github.com port 443 after 21162 ms: Could not connect to server`。日志 `$env:TEMP\skills-push-last.log`（483B）与 stdout 一致。
+- 因 fetch 失败，远端引用未刷新，0/0 只代表本地引用状态，无法确认远端是否有新提交；**未 rebase**。
+- 回读验证：HEAD=`aac5b64`、left/right=0 0、工作区干净、无未决状态、无冲突标记。
+- 待人工：恢复 github.com:443 连通（本地 GitHub 加速/反代、代理、网络链路）后重跑同步；不需要 force push。
+- 注：本 memory.md 被 git 跟踪，写此记录产生 1 个待提交改动，下次同步一并提交。
