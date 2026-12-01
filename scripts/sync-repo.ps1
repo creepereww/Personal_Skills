@@ -50,6 +50,10 @@ function Say([string]$s = "") {
 function SayLines([string]$text) {
     foreach ($ln in ($text -split "`r?`n")) { if ($ln.Trim()) { Say ("      " + $ln) } }
 }
+# 原样逐行输出（不加前缀，保留被调用脚本自己的缩进；整块字符串一次输出会被宿主压成一行）
+function SayRaw([string]$text) {
+    foreach ($ln in ($text -split "`r?`n")) { Say $ln }
+}
 function Finish([int]$code) {
     Say ""
     Say "日志  ：$logFile"
@@ -101,7 +105,7 @@ if ($DryRun) {
     Say ""
     Say "-- push.ps1 -DryRun（只 fetch + 报告差异，不 rebase、不推送）--"
     $dryOut = (& $pwshExe -NoProfile -File (Join-Path $PSScriptRoot "push.ps1") -Branch $branch -DryRun 2>&1 | Out-String).Trim()
-    if ($dryOut) { Say $dryOut } else { Say "      （push.ps1 无输出）" }
+    if ($dryOut) { SayRaw $dryOut } else { Say "      （push.ps1 无输出）" }
     Say ""
     Say "（dry-run）未提交、未推送。"
     Finish 0
@@ -149,7 +153,7 @@ Say "-- push.ps1（fetch → 落后 auto-rebase → push）--"
 $pushOut = (& $pwshExe -NoProfile -File (Join-Path $PSScriptRoot "push.ps1") -Branch $branch -MaxTry $MaxTry -Log $pushLog 2>&1 | Out-String).Trim()
 $pushCode = $LASTEXITCODE
 if ($pushOut) {
-    Say $pushOut
+    SayRaw $pushOut
 } elseif (Test-Path -LiteralPath $pushLog) {
     Say "      （push.ps1 stdout 为空，改读其日志）"
     SayLines ((Get-Content -LiteralPath $pushLog -Encoding utf8) -join "`n")
