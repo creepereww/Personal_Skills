@@ -163,7 +163,7 @@
         "local-lcsc-bom-purchase",
         "wgc-work1-px"
       ],
-      "_exclude_note": "留下的 4 个：local-script-first、local-plan-first-superpowers（干活方式）、local-sinocmcu-8bit-codegen（embedded 组，按网表生成 MCU 代码）、easyeda-agent-connector（读网表要用）。排掉的：仓库维护规则/资产地图/Windows 路径约定（WSL 里是噪音）、local-memory-todo-harvest（记忆待办归集，2026-11-16 用户要求取消）、画板布线/硬件审查/BOM 采购（不是写代码）、本机 machine 档（Windows 侧事实）",
+      "_exclude_note": "实际挂载 11 个 = core 2 个（local-script-first、local-plan-first-superpowers）+ embedded 9 个（整组不排：easyeda-agent-connector、local-sinocmcu-datasheets、local-sinocmcu-8bit-codegen、local-sinocmcu-9959b-fw、local-py32f030-fw-gen、local-embed-firmware、local-embed-driver、local-embed-fsm、local-huawei-c-review）；eda 3 个全排。排掉的：仓库维护规则/资产地图/Windows 路径约定（WSL 里是噪音）、local-memory-todo-harvest（记忆待办归集，2026-11-16 用户要求取消）、画板布线/硬件审查/BOM 采购（不是写代码）、本机 machine 档（Windows 侧事实）。2026-12-01 订正：旧口径「留下的 4 个」是 embedded 组只有 4 个时的数字，组已扩到 9 个（+local-py32f030-fw-gen 与 4 份 fork），实际挂载随之变成 11 个",
       "detect": [
         "%USERPROFILE%\\.config\\opencode",
         "%APPDATA%\\npm\\node_modules\\opencode-ai",
