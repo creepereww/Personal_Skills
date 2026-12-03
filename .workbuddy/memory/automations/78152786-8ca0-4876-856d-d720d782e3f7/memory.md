@@ -154,3 +154,13 @@
 - 回读验证：`## master...origin/master [ahead 1]`、left/right=1 0、HEAD=`122c87f`、工作区干净、无未决状态、`git diff --check` exit 0（无冲突标记）。待推 1 个提交：`122c87f`。
 - 待人工：排查 push 静默失败（GitHub token/凭证、本地 GitHub 加速/反代、网络链路），恢复后重跑同步推这 1 个提交；不要 force push。
 - 注：本 memory.md 被 git 跟踪，写此记录产生 1 个待提交改动，下次同步一并提交。
+
+## 2026-12-02（12:30 定时触发）
+- 结果：**失败（网络层）** —— fetch 3 次全失败，退出码 1；rebase / push 均未执行。现场保持，未补救、未用 `--no-verify`。
+- 状态变化：本地 HEAD 由 12-01 收尾的 `122c87f` 变为 `7a93f3c`，与本地 origin/master 引用一致（0/0），推测期间积压提交已被人工/其他流程推上并归档；因本次 fetch 失败，远端真实状态未刷新、无法确认。
+- 体检通过（无 rebase-merge / rebase-apply / MERGE_HEAD / CHERRY_PICK_HEAD 标记）；步骤 2 因工作区干净跳过提交，本次提交文件数 0、无 commit 短哈希、未制造空提交。
+- `push.ps1 -MaxTry 3`：fetch 三次（openssl/schannel/openssl）全失败，`FAIL fetch 失败（试了 3 次）: fatal: unable to access 'https://github.com/creepereww/Personal_Skills.git/': Recv failure: Connection was reset`（与 11-13 / 11-29 同型的连接重置，非静默 exit 128）。日志 `$env:TEMP\skills-push-last.log` 与 stdout 一致、无更多细节。
+- 因 fetch 失败，远端引用未刷新，0/0 只代表本地引用状态；**未 rebase**、**未 push**。
+- 回读验证：HEAD=`7a93f3c`、left/right=0 0、工作区干净、无未决状态、`git diff --check` exit 0（无冲突标记）。
+- 待人工：恢复 github.com:443 连通（本地 GitHub 加速/反代、代理、网络链路）后重跑同步；不需要 force push。
+- 注：本 memory.md 被 git 跟踪，写此记录产生 1 个待提交改动，下次同步一并提交。
