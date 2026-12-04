@@ -164,3 +164,12 @@
 - 回读验证：HEAD=`7a93f3c`、left/right=0 0、工作区干净、无未决状态、`git diff --check` exit 0（无冲突标记）。
 - 待人工：恢复 github.com:443 连通（本地 GitHub 加速/反代、代理、网络链路）后重跑同步；不需要 force push。
 - 注：本 memory.md 被 git 跟踪，写此记录产生 1 个待提交改动，下次同步一并提交。
+
+## 2026-12-03（14:08 触发）
+- 结果：**部分成功** —— commit / fetch 成功，push 3 次失败（退出码 1）；现场保持、未补救、未用 `--no-verify`。与 11-25~11-28 / 12-01 同型（静默 push 失败），本次网络已恢复（12-02 的 fetch 连接重置已消除）。
+- 体检通过（无 rebase-merge / rebase-apply / MERGE_HEAD / CHERRY_PICK_HEAD 标记）；初始 `## master...origin/master`、HEAD=`7a93f3c`、0/0，工作区 1 处改动（本 memory.md 的 12-02 记录）。
+- `git add -A` + commit 成功：pre-commit `audit.ps1` 检查 28 个 skill 全部 ok。提交 `13d5ae8`，1 file / +10。
+- `push.ps1 -MaxTry 3`：fetch 第 1 次成功（openssl）；领先 1 / 落后 0，**未 rebase**；push 三次（openssl/schannel/openssl）全失败，`FAIL push 失败（试了 3 次）：` 后无任何错误文本（静默 exit 128 型），脚本未走 Basic 认证头兜底。日志 `$env:TEMP\skills-push-last.log` 与 stdout 一致、无更多细节。
+- 回读验证：`## master...origin/master [ahead 1]`、left/right=1 0、HEAD=`13d5ae8`、工作区干净、无未决状态、`git diff --check` exit 0（无冲突标记）。待推 1 个提交：`13d5ae8`。
+- 待人工：排查 push 静默失败（GitHub token/凭证、本地 GitHub 加速/反代、网络链路），恢复后重跑同步推这 1 个提交；不要 force push。
+- 注：本 memory.md 被 git 跟踪，写此记录产生 1 个待提交改动，下次同步一并提交。
