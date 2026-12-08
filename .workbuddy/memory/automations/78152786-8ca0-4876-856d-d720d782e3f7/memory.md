@@ -182,3 +182,12 @@
 - 回读验证：`## master...origin/master [ahead 2]`、left/right=2 0、HEAD=`eb53834`、工作区干净、无未决状态、`git diff --check` exit 0（无冲突标记）。待推 2 个提交：`eb53834`、`13d5ae8`。
 - 待人工：排查 push 静默失败（GitHub token/凭证、本地 GitHub 加速/反代、网络链路），恢复后重跑同步推这 2 个提交；不要 force push。
 - 注：本 memory.md 被 git 跟踪，写此记录产生 1 个待提交改动，下次同步一并提交。
+
+## 2026-12-07（16:49 触发）
+- 结果：**完全成功** —— commit / fetch / push 全部成功，退出码 0，本地与远端一致。自 11-25 起连续多日的静默 push 失败 / 网络故障就此解除。
+- 体检通过（无 rebase-merge / rebase-apply / MERGE_HEAD / CHERRY_PICK_HEAD / REVERT_HEAD 标记）；初始 `## master...origin/master [ahead 2]`、HEAD=`eb53834`，工作区 1 处改动（本 memory.md 的 12-04 记录）。
+- `git add -A` + commit 成功：pre-commit `audit.ps1` 检查 28 个 skill 全部 ok。提交 `800b927`，1 file / +9。
+- `push.ps1 -MaxTry 3`：fetch 第 1 次成功（openssl）；领先 3 / 落后 0，**未 rebase**；push 第 1 次即成功（openssl），`7a93f3c..800b927  master -> master`。
+- 回读验证：`## master...origin/master`、left/right=0 0、HEAD=`800b927`、origin/master=`800b927`、工作区干净、无未决状态、`git diff --check` exit 0。
+- 全程未补救/绕过、未用 `--no-verify`；未执行 pull.ps1 / link.ps1 / sync-preferences.ps1。
+- 注：本 memory.md 被 git 跟踪，写此记录产生 1 个待提交改动，下次同步一并提交。
