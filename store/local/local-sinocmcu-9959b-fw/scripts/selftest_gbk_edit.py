@@ -15,6 +15,7 @@
       · 注释掉的旧函数体被当成真定义 → 报"2 处定义，拒绝继续"
     所以每次动这个脚本，跑一遍这个自检，全绿再交付。
 """
+import json
 import os
 import shutil
 import subprocess
@@ -306,7 +307,88 @@ rc, out, err = run(p, "--insert-after", "#include", "--occurrence", "1",
                    "--text", "// dry", "--dry-run")
 ok("返回 0 且文件未改", rc == 0 and rd(p) == before, (out + err)[-160:])
 
-# ---------------------------------------------------------------- 6. 杂乱输入
+# ---------------------------------------------------------------- 6. 批量（事务式）
+def _batch_file(tmp, name, ops):
+    """写一个批处理 JSON，返回路径。"""
+    p = os.path.join(tmp, name)
+    open(p, "w", encoding="utf-8").write(json.dumps(ops, ensure_ascii=False))
+    return p
+
+
+case("batch 事务性：一步失败 → 整批不落盘（半截状态事故复现）")
+p = fresh_sample()
+before = rd(p)
+b1 = _batch_file(work, "b1.json", [{"op": "replace", "old": "#include", "new": "//x"}])
+b2 = _batch_file(work, "b2.json", [{"op": "replace", "old": "绝不可能存在的锚点XYZ",
+                                    "new": "y"}])
+rc, out, err = run(p, "--batch", b1, "--no-backup")
+ok("第 1 步成功", rc == 0, (out + err)[-160:])
+mid = rd(p)
+ok("第 1 步已落盘", mid != before, "文件未变")
+rc, out, err = run(p, "--batch", b2, "--no-backup")
+ok("第 2 步失败 → 返回 1", rc == 1, (out + err)[-160:])
+ok("失败步未落盘（文件与第 1 步后一致）", rd(p) == mid, "文件被改了")
+
+case("batch 单步原子性：失败的那一步本身不落盘")
+p = fresh_sample()
+before = rd(p)
+b = _batch_file(work, "b3.json", [{"op": "replace", "old": "绝不可能存在的锚点XYZ",
+                                   "new": "y"}])
+rc, out, err = run(p, "--batch", b, "--no-backup")
+ok("返回 1 且文件完全未变", rc == 1 and rd(p) == before, (out + err)[-200:])
+
+case("batch 多步：全部成功才一次落盘")
+p = fresh_sample()
+before = rd(p)
+# "last_one" 在样本里只出现 1 次（"helper" 出现 2 次 → 会被"多处拒绝"挡掉）
+b = _batch_file(work, "b4.json", [
+    {"op": "replace", "old": "#include", "new": "// 第一步"},
+    {"op": "replace", "old": "last_one", "new": "last_two"},
+])
+rc, out, err = run(p, "--batch", b, "--no-backup")
+after = rd(p)
+ok("返回 0", rc == 0, (out + err)[-160:])
+ok("两处改动都在", "// 第一步" in after.decode("gbk") and "last_two" in after.decode("gbk"),
+   (out + err)[-160:])
+ok("CRLF 未被破坏", after.count(b"\r\n") == after.count(b"\n"))
+rc, out, err = run(p, "--verify")
+ok("批量改完体检通过", rc == 0, out[-160:])
+
+case("batch 幂等：同一批再跑一次应失败且不改文件（不切半截）")
+p = fresh_sample()
+b = _batch_file(work, "b5.json", [{"op": "replace", "old": "#include", "new": "// 第一步"}])
+rc, out, err = run(p, "--batch", b, "--no-backup")
+ok("首次成功", rc == 0, (out + err)[-160:])
+mid = rd(p)
+rc, out, err = run(p, "--batch", b, "--no-backup")
+ok("二次失败", rc == 1, (out + err)[-160:])
+ok("二次未改文件", rd(p) == mid, "文件被改了")
+
+case("batch --dry-run 不写盘")
+p = fresh_sample()
+before = rd(p)
+b = _batch_file(work, "b6.json", [{"op": "replace", "old": "#include", "new": "// 第一步"}])
+rc, out, err = run(p, "--batch", b, "--dry-run", "--no-backup")
+ok("返回 0 且文件未改", rc == 0 and rd(p) == before, (out + err)[-160:])
+
+case("batch 锚点多处 → 拒绝（与单条模式一致）")
+p = fresh_sample()
+before = rd(p)
+# 样本里 "helper" 出现 2 次 → 批量按"多处拒绝"处理
+b = _batch_file(work, "b7.json", [{"op": "replace", "old": "helper", "new": "helper2"}])
+rc, out, err = run(p, "--batch", b, "--no-backup")
+ok("返回 1 且未写盘", rc == 1 and rd(p) == before, (out + err)[-200:])
+ok("提示要求写精确 old 或给 count", ("count" in (out + err)), (out + err)[-200:])
+
+case("batch 坏 JSON → 拒绝")
+p = fresh_sample()
+before = rd(p)
+bad = os.path.join(work, "bad.json")
+open(bad, "w", encoding="utf-8").write("{ not json")
+rc, out, err = run(p, "--batch", bad, "--no-backup")
+ok("返回非 0 且未写盘", rc != 0 and rd(p) == before, (out + err)[-200:])
+
+# ---------------------------------------------------------------- 7. 杂乱输入
 case("落盘前结构回归（2026-11-24 加的闸）")
 p = fresh_sample()
 before = rd(p)

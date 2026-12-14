@@ -70,6 +70,11 @@ wc -l main.asm
 改前改后比一下，确认没有代码膨胀（本工程参考值：原始 1365 行，宏版 1336/1348 行）。
 注意这个数只有在**只有 main.c + 头文件**在目录里时才可比。
 
+⚠️ **`.asm` 行数只是粗略指标**：它不含运行时库（`__mulint` 之类）、启动代码、`.cinit`，
+也不反映 RAM。**精确量 Flash/RAM 见 `references/code-size-and-ram.md`** ——
+Flash 的权威数字是链接器 `gplink` 打印的 `Program Memory Words Used`，
+RAM 看 `.map` 的 `UD_*` / `UDL_*` 分区表。
+
 ## 重构类改动：用指令流 diff 证明行为没变
 
 只挪位置、不改逻辑的改动（搬代码进宏、合并函数、拆/并头文件），

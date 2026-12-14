@@ -35,6 +35,56 @@ python3 scripts/gbk_edit.py main.c '旧' '新' --dry-run
 
 它会：自动备份到 `/tmp`、拒绝引入 U+FFFD、拒绝产生非法 GBK、拒绝意外改变行数。
 
+### ★ 一次改多处 → 用 `--batch`（事务式），别自己写 apply_*.py
+
+改一个函数通常牵连好几处：函数体、调用点、注释、声明。**分开调用多次 = 每步各自落盘**，
+中间任何一步失败就留下"半截状态"——编译报语法错，但不知道是第几步搞坏的，只能从头回读。
+
+`--batch` 把所有改动先在内存做完，**任何一步失败整批放弃**，成功才一次性落盘：
+
+```bash
+# ops.json
+[
+  {"op": "replace_func", "func": "pwm_duty_track", "from": "new_track.c"},
+  {"op": "replace",      "old": "旧文本", "new": "新文本"},
+  {"op": "insert_after", "anchor": "锚点", "from": "ins.c", "in_func": "可选限定函数"},
+  {"op": "insert_before","anchor": "锚点", "from": "ins.c"},
+  {"op": "delete_func",  "func": "函数名"}
+]
+
+python3 scripts/gbk_edit.py main.c --batch ops.json --dry-run   # 先看
+python3 scripts/gbk_edit.py main.c --batch ops.json             # 再写
+```
+
+| op | 定位方式 | 说明 |
+|---|---|---|
+| `replace_func` | **括号配平**（不是行号） | 替换整个函数体；`"with_comments": true` 连上方注释块一起 |
+| `delete_func` | 括号配平 | `"keep_comments": true` 保留上方注释 |
+| `insert_after` / `insert_before` | 锚点行 | 锚点多处 → **拒绝**（同单条模式）；`"in_func"` 限定范围，`"occurrence": N` 指定第几处 |
+| `replace` | 文本 | 出现次数 ≠ `"count"`（默认 1）→ **拒绝**，要求 old 写精确 |
+
+配套纪律：
+
+1. **新内容先写成独立文件**（`--from` 指向它），别把大段代码塞进命令行参数
+2. **改完立刻 `--verify` + 编译**，不要攒着改 —— 攒到第三步才发现第二步坏了，排查成本翻倍
+3. `--dry-run` 先跑一遍，确认每步都命中了再落盘
+
+> 本轮教训：我不知道工具已有 `--replace-func`，另写了 5 个自制脚本去调它，
+> 结果每步各自落盘、失败即半截状态，实际翻车 5 次。**先用 `--help` 看工具已有什么。**
+
+### ★ 自建编译脚本的三个硬要求
+
+| 要求 | 不做的后果 |
+|---|---|
+| **编译错误必须暴露** | `sdcc` 失败时**不会重新生成 .asm**，旧 .asm 还在目录里 → `gpasm` 拿旧 .asm 汇编 → **"链接通过但代码是上一版"** |
+| **`.asm` 必须比 `.c` 新** | 同上，且更隐蔽 |
+| **错误判据要区分噪音** | `xxx.asm:12:Error[182] Unable to open file "7092.inc"` 是 `sdcc` 不转发 `-I` 给 gpasm 的固定噪音，不是编译错误 → 只认 `xxx.c:<行号>:` 形式 |
+
+直接用 `scripts/build_mc32.sh`，这三个要求已经封好。
+
+**Flash 数字只认 `gplink` 打印的 `Program Memory Words Used`** —— 不要用 `.map` 里
+program 段**求和**（那些段地址重叠，求和会重复计数，实测偏小 700 字）。
+
 ### grep / sed 在这些文件上要加 `-a`
 
 文件含非法 UTF-8 字节，grep 会判定为二进制，只打一行 `binary file matches` 而不给行号：

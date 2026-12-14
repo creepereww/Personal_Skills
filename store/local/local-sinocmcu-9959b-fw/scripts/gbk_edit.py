@@ -46,6 +46,7 @@ This script only ever touches bytes and refuses to corrupt anything.
     替换后还会校验新函数体括号是否配平 —— 上面三种事故都做不出来。
 """
 import argparse
+import json
 import os
 import re
 import shutil
@@ -535,6 +536,218 @@ def _write_checked(path, out, data, enc, args=None):
     return True
 
 
+def _load_payload_text(src, enc):
+    """按路径读 payload 并解码（供 --batch 用；找不到文件返回 None）。"""
+    if not src or not os.path.exists(src):
+        return None
+    with open(src, "rb") as f:
+        raw = f.read().replace(b"\r\n", b"\n")
+    text, _used = decode_payload(raw)
+    if text is None:
+        return None
+    text = text.replace("\r\n", "\n").rstrip("\n")
+    try:
+        text.encode(enc)
+    except UnicodeEncodeError:
+        return None
+    return text
+
+
+def do_batch(path, data, args, enc):
+    """事务式批量编辑：一条不匹配 / 一处失败 → 整批不落盘。
+
+    ★ 为什么要有这个模式（实测踩出来的）：
+      以前改一个函数要分几次调用 gbk_edit.py（改函数体 → 插注释 → 改调用点）。
+      中间任何一次失败（锚点写错、注释忘了闭合），前面几步【已经写进文件】，
+      就留下"半截状态"—— 编译报错，但不知道是第几步搞坏的，只能从头回读。
+      本模式把所有改动先在内存里做完，任何一步失败就整体放弃，
+      成功才一次性落盘（并且落盘前跑结构回归）。
+
+    批处理文件是 JSON，格式:
+    [
+      {"op": "replace", "old": "旧文本", "new": "新文本"},
+      {"op": "replace_func", "func": "函数名", "from": "新函数.c"},
+      {"op": "insert_after", "anchor": "锚点", "from": "插入内容.c", "in_func": "可选"},
+      {"op": "insert_before", "anchor": "锚点", "from": "插入内容.c"},
+      {"op": "delete_func", "func": "函数名"}
+    ]
+    ★ 所有字符串按文件自身编码（GBK）匹配；"from" 是内容文件的路径。
+    """
+    try:
+        with open(args.batch, "r", encoding="utf-8") as f:
+            ops = json.load(f)
+    except (OSError, ValueError) as e:
+        print("!! 批处理文件读取失败: %s" % e, file=sys.stderr)
+        return 2
+    if not isinstance(ops, list) or not ops:
+        print("!! 批处理文件必须是非空 JSON 数组", file=sys.stderr)
+        return 2
+
+    cur = data            # 当前内存中的文件内容
+    eol_b = detect_eol(data)
+    applied = 0
+
+    for idx, op in enumerate(ops, 1):
+        kind = op.get("op", "")
+        label = "第 %d 步" % idx
+
+        # ---------- 1. 整函数替换 ----------
+        if kind == "replace_func":
+            fname = op.get("func", "")
+            payload = _load_payload_text(op.get("from", ""), enc)
+            if payload is None:
+                print("!! %s: replace_func 的 from 文件不存在/不可编码: %s"
+                      % (label, op.get("from", "")), file=sys.stderr)
+                return 1
+            lines = cur.splitlines(keepends=True)
+            tl = [l.decode(enc, "replace").rstrip("\r\n") for l in lines]
+            fs, fe, err = find_func_range(tl, fname)
+            if err:
+                print("!! %s: %s" % (label, err), file=sys.stderr)
+                return 1
+            start = fs
+            if op.get("with_comments"):
+                c = comment_block_above(tl, fs)
+                if c != fs:
+                    start = c
+            new_lines = [pl.encode(enc) + eol_b for pl in payload.split("\n")]
+            nt = [pl.decode(enc, "replace").rstrip("\r\n") for pl in new_lines]
+            ns, _ne, nerr = find_func_range(nt, fname)
+            if nerr:
+                print("!! %s: 替换内容里找不到完整的 %s() 定义: %s"
+                      % (label, fname, nerr), file=sys.stderr)
+                return 1
+            cur = b"".join(lines[:start] + new_lines + lines[fe + 1:])
+            applied += 1
+            print("  %s: 替换 %s() 第 %d-%d 行 -> %d 行"
+                  % (label, fname, start + 1, fe + 1, len(new_lines)))
+            continue
+
+        # ---------- 2. 删除函数 ----------
+        if kind == "delete_func":
+            fname = op.get("func", "")
+            lines = cur.splitlines(keepends=True)
+            tl = [l.decode(enc, "replace").rstrip("\r\n") for l in lines]
+            fs, fe, err = find_func_range(tl, fname)
+            if err:
+                print("!! %s: %s" % (label, err), file=sys.stderr)
+                return 1
+            start = fs
+            if not op.get("keep_comments"):
+                c = comment_block_above(tl, fs)
+                if c != fs:
+                    start = c
+            end = fe
+            if end + 1 < len(lines) and not tl[end + 1].strip():
+                end += 1
+            cur = b"".join(lines[:start] + lines[end + 1:])
+            applied += 1
+            print("  %s: 删除 %s() 第 %d-%d 行" % (label, fname, start + 1, end + 1))
+            continue
+
+        # ---------- 3. 插入 ----------
+        if kind in ("insert_after", "insert_before"):
+            anchor = op.get("anchor", "")
+            payload = _load_payload_text(op.get("from", ""), enc)
+            if payload is None:
+                print("!! %s: 插入内容文件不存在/不可编码: %s"
+                      % (label, op.get("from", "")), file=sys.stderr)
+                return 1
+            if not anchor:
+                print("!! %s: insert_* 缺少 anchor", file=sys.stderr)
+                return 1
+            lines = cur.splitlines(keepends=True)
+            lo, hi = 0, len(lines)
+            if op.get("in_func"):
+                tl0 = [l.decode(enc, "replace").rstrip("\r\n") for l in lines]
+                fs, fe, err = find_func_range(tl0, op["in_func"])
+                if err:
+                    print("!! %s: %s" % (label, err), file=sys.stderr)
+                    return 1
+                lo, hi = fs, fe + 1
+            ab = anchor.encode(enc)
+            hits = [i for i in range(lo, hi) if ab in lines[i]]
+            if not hits:
+                print("!! %s: 找不到锚点: %r" % (label, anchor), file=sys.stderr)
+                return 1
+            occ = op.get("occurrence")
+            if len(hits) > 1 and occ is None:
+                print("!! %s: 锚点匹配到 %d 行（%s），拒绝继续"
+                      % (label, len(hits), [h + 1 for h in hits]), file=sys.stderr)
+                print("   请在批处理里加 \"occurrence\": N，或用 \"in_func\" 限定范围",
+                      file=sys.stderr)
+                return 1
+            pos = hits[min(occ or 1, len(hits)) - 1]
+            new_lines = [pl.encode(enc) + eol_b for pl in payload.split("\n")]
+            if kind == "insert_after":
+                if pos == len(lines) - 1 and not lines[pos].endswith((b"\n", b"\r")):
+                    lines[pos] = lines[pos] + eol_b
+                cur = b"".join(lines[:pos + 1] + new_lines + lines[pos + 1:])
+            else:
+                cur = b"".join(lines[:pos] + new_lines + lines[pos:])
+            applied += 1
+            print("  %s: 在第 %d 行%s插入 %d 行"
+                  % (label, pos + 1, "后" if kind == "insert_after" else "前",
+                     len(new_lines)))
+            continue
+
+        # ---------- 4. 文本替换 ----------
+        if kind == "replace":
+            old_s = op.get("old", "")
+            new_s = op.get("new", "")
+            if not old_s:
+                print("!! %s: replace 缺少 old", file=sys.stderr)
+                return 1
+            if "new_file" in op:
+                payload = _load_payload_text(op["new_file"], enc)
+                if payload is None:
+                    print("!! %s: new_file 不可读/不可编码: %s"
+                          % (label, op["new_file"]), file=sys.stderr)
+                    return 1
+                new_s = payload
+            eol_s = eol_b.decode()
+            old_b = old_s.replace("\r\n", "\n").replace("\n", eol_s).encode(enc)
+            new_b = new_s.replace("\r\n", "\n").replace("\n", eol_s).encode(enc)
+            n = cur.count(old_b)
+            want = int(op.get("count", 1))
+            if n < want:
+                print("!! %s: 只找到 %d 处 < 要求 %d 处，整批放弃"
+                      % (label, n, want), file=sys.stderr)
+                return 1
+            if n > want:
+                print("!! %s: 找到 %d 处 > 要求 %d 处，整批放弃"
+                      % (label, n, want), file=sys.stderr)
+                print("   请把 old 写得更精确，或显式给 \"count\": %d" % want,
+                      file=sys.stderr)
+                return 1
+            cur = cur.replace(old_b, new_b, want)
+            applied += 1
+            print("  %s: 替换 %d 处" % (label, want))
+            continue
+
+        print("!! %s: 未知 op 类型 %r（可用: replace / replace_func / "
+              "insert_after / insert_before / delete_func）" % (label, kind),
+              file=sys.stderr)
+        return 1
+
+    # ---------- 全部成功才落盘 ----------
+    if not _write_checked(path, cur, data, enc, args):
+        print("!! 整批放弃（结构/编码校验未通过）", file=sys.stderr)
+        return 1
+
+    if args.dry_run:
+        print("(dry-run) %d 步全部匹配成功，未写入" % applied)
+        return 0
+
+    if not args.no_backup:
+        backup(path)
+    with open(path, "wb") as f:
+        f.write(cur)
+    check(path, cur)
+    print("已一次性写入 %d 步改动" % applied)
+    return 0
+
+
 def do_replace_func(path, data, args, enc):
     """按函数名整段替换。括号配平定位 + 替换后配平校验。"""
     eol_b = detect_eol(data)
@@ -779,6 +992,8 @@ def main():
                     help="--replace-func 时连同函数上方紧邻的注释块一起替换")
     ap.add_argument("--keep-comments", action="store_true",
                     help="--delete-func 时保留上方注释")
+    ap.add_argument("--batch", metavar="JSON",
+                    help="事务式批量编辑：JSON 数组，一次性做完；任何一步失败整批不落盘")
     args = ap.parse_args()
 
     path = args.file
@@ -793,7 +1008,8 @@ def main():
 
     if args.check or (args.old is None and not args.insert_after
                       and not args.insert_before
-                      and not args.replace_func and not args.delete_func):
+                      and not args.replace_func and not args.delete_func
+                      and not args.batch):
         return 0 if check(path, data) else 1
 
     if args.insert_after and args.insert_before:
@@ -802,9 +1018,16 @@ def main():
     if args.replace_func and args.delete_func:
         print("--replace-func 与 --delete-func 不能同时用", file=sys.stderr)
         return 2
+    if args.batch:
+        if args.old is not None or args.insert_after or args.insert_before \
+                or args.replace_func or args.delete_func:
+            print("--batch 不能与其他编辑模式混用", file=sys.stderr)
+            return 2
 
     enc = detect_codec(data)
 
+    if args.batch:
+        return do_batch(path, data, args, enc)
     if args.replace_func:
         return do_replace_func(path, data, args, enc)
     if args.delete_func:
