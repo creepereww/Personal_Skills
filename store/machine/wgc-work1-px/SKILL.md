@@ -1,7 +1,7 @@
 ---
 name: wgc-work1-px
 description: 公司电脑 WGC-WORK1-PX 本机环境事实 —— 机型（Lecoo）、HOME 与 %USERPROFILE% 错位（HOME 在 D:\AppData\Roaming\SPB_Data）、两个 git（D:\Git 与 PortableGit，后者已升 1.3.0，credential.helper 别写死版本路径）、装了哪些 agent（WorkBuddy/ZCode/QClaw/Codex/MarsCode/Trae；opencode 在 WSL 里、v2 配置直挂、画像只留编程 4 个）、推送 GitHub 姿势（github.com 被 Watt Toolkit 反代到本机、证书是它的自签；解法＝schannel + 关吊销检查，已固化；PortableGit 无 CA bundle 故 openssl 必败；凭证助手用 manager 名）、PowerShell 工具整场缺席的替代路径、Everything 在 D:\ 无 es.exe。判断"工具在哪、网络通不通、怎么 push"看这里。通用规则见 local-windows-shell-conventions。
-version: v0.16
+version: v0.17
 ---
 
 # wgc-work1-px（公司电脑）
@@ -440,6 +440,23 @@ for h in github.com api.github.com codeload.github.com raw.githubusercontent.com
 done
 ```
 `api.github.com` 在两条路线下始终通（查远端 SHA / compare 不受影响）。
+
+**★ 第三条通道：`www.github.com` + Host 头。** 代理放行 `www.github.com` 但对
+`github.com` 返 502、直连又超时时，走别名域名 + 预置请求头可通（该域名真实可达，
+不是伪造 301）。git 会跟随 301 回到 `github.com` 再撞 502，所以要关重定向：
+
+```powershell
+$raw = "protocol=https`nhost=github.com`n`n" | git credential fill
+# 解析 username/password，拼 $b64 = base64("$user`:$pass")
+git -c http.followRedirects=false -c credential.helper= `
+    -c "http.extraHeader=Host: github.com" `
+    -c "http.extraHeader=Authorization: Basic $b64" `
+    push https://www.github.com/<owner>/<repo>.git master
+```
+
+凭证必须预置成 Basic 头（`-c credential.helper=` 关掉助手），否则跟随 401 时
+助手可能弹 GUI 或静默 exit 128。fetch 验证同样走这条通道；推完普通 fetch 仍撞
+502，本地 `origin/master` 引用不会自动刷新，用 `git update-ref` 补刷即可。
 
 **④ 钩子匹配面比 10-21 记的更宽**：Bash 命令里出现 "PowerShell" 字样即被安全钩子拦
 （10-22 复踩：连 `ls "/c/Program Files/PowerShell"` 这种纯读路径列举都被拦，
