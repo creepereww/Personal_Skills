@@ -112,11 +112,13 @@ def run_json(args, timeout=180):
 _DOC_ROW = re.compile(r"^\s*(★)?\s*(\S+)\s+(.+?)\s+([0-9a-fA-F]{8,})\s*$")
 
 
-def list_docs(project=None):
+def list_docs(project=None, window=None):
     """解析 `easyeda doc ls` 的文本表（★=激活；列: [★] TYPE NAME UUID）。"""
     args = ["doc", "ls"]
     if project:
         args += ["--project", project]
+    if window:
+        args += ["--window", window]
     proc = run_cli(args)
     rows = []
     for line in (proc.stdout or "").splitlines():
@@ -131,7 +133,7 @@ def list_docs(project=None):
     return rows
 
 
-def activate_doc(project, dtype):
+def activate_doc(project, dtype, window=None):
     """把前台文档切到指定类型（schematic|pcb）；返回该文档或 None。
 
     两条纪律（都踩过坑）：
@@ -140,7 +142,7 @@ def activate_doc(project, dtype):
          `获取所有器件失败`。
       2. **一律用 uuid 打开，不用名字** —— 同名多份时按名字打开会打错。
     """
-    docs = list_docs(project)
+    docs = list_docs(project, window)
     same = [d for d in docs if d["type"] == dtype]
     if not same:
         return None
@@ -153,5 +155,7 @@ def activate_doc(project, dtype):
     args = ["doc", "open", target["uuid"]]
     if project:
         args += ["--project", project]
+    if window:
+        args += ["--window", window]
     run_cli(args)
     return target

@@ -318,6 +318,8 @@ def main():
     ap = argparse.ArgumentParser(add_help=True)
     ap.add_argument("out_dir")
     ap.add_argument("--project", default=None)
+    ap.add_argument("--window", default=None,
+                    help="EasyEDA 窗口 ID（多窗口连同一工程时用它精确路由，避免 AMBIGUOUS_PROJECT）")
     ap.add_argument("--mode", default="netlist",
                     choices=["netlist", "parts", "connectivity", "check", "drc", "all"])
     ap.add_argument("--include-shielded", action="store_true",
@@ -327,8 +329,10 @@ def main():
     out_dir = args.out_dir
     os.makedirs(out_dir, exist_ok=True)
     base = ["--project", args.project] if args.project else []
+    if args.window:
+        base += ["--window", args.window]
 
-    doc = activate_doc(args.project, "schematic")
+    doc = activate_doc(args.project, "schematic", window=args.window)
     if doc:
         print("(前台已切到原理图: %s)" % doc["name"])
 

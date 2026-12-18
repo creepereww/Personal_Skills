@@ -1,7 +1,7 @@
 ---
 name: local-py32f030-fw-gen
 description: PY32F030（Cortex-M0+、QFN24、LL 库）固件生成 —— 从嘉立创EDA网表出板级引脚配置与文档：board_config.h 引脚宏、LL GPIO 初始化（ODR 先于 MODER、AFR、上下拉、EXTI）、key/interrupt 骨架，并生成两份配套文档（固件接口.md 的逐脚功能/有效电平、片上外设接口.md 的外设配置口径）。含 QFN24 全引脚 AF/ADC/COMP/定时器映射参考、LL 参考工程的实测参数、自检脚本。触发：PY32F030 引脚配置、按原理图生成 IO 代码、写固件接口/片上外设接口文档、EXTI 尾号冲突排查。不写状态机、驱动层算法与应用层业务逻辑。
-version: v0.2
+version: v0.3
 ---
 
 # PY32F030 固件生成（LL 库）
@@ -76,7 +76,7 @@ version: v0.2
 - `MODER`：00=输入、01=输出、10=AF、11=模拟；`PUPDR`：00=无、01=上拉、10=下拉。
 - `AFRL/AFRH`：每脚 4bit，AF0~AF15；`Pxy → AFRL/AFRH` 的第 y 位（y<8 用 AFRL）。
 - 复用号**必查** `references/py32f030-pinout.md`，不要凭别家芯片猜（踩过：PA2 USART1_TX=AF1、PA6 TIM3_CH1=AF1、PB1 TIM14_CH1=AF0）。
-- `PA13/PA14`（SWDIO/SWCLK）保持复位默认，**禁止重配**，否则调试口锁死。
+- `PA13/PA14`（SWDIO/SWCLK）保持复位默认，**禁止重配**，否则调试口锁死。复位默认 **PA13 上拉（30~70k）、PA14 下拉**；PA13 上拉若遇外部到 GND 的电阻（CC 下拉 5.1k 这类）会常通 ~73µA —— 进 Stop 只清 PA13 的 `PUPDR`（`LL_GPIO_PULL_NO`，MODER/AF 不动），醒来装回 `LL_GPIO_PULL_UP`（常见坑 12）。
 - **EXTI 尾号互斥**：同尾号（如都是 EXTI3）只能用一个 GPIO 源。四条唤醒要挑尾号不同的脚（本板 0/3/5/7）。
 - **软开漏信号**：数据位恒 0，靠切 `OEP`/`MODER` 方向模拟开漏——拉低=输出 0，释放=输入高阻（外部上拉拉高）。**禁止推挽输出 1**（会超过对端 VDD+0.3）。驱动宏由用户给版式，不用 PMOD。
 - `AFIO/EXTICR` 配 EXTI 源端口；ISR 只置事件标志并清挂起，消抖/状态机放主循环。
@@ -141,6 +141,21 @@ version: v0.2
     判据：`V_bat(min) ≥ V_out + V_dropout` 是否成立；不成立就必须用 `VREFINT` 反推 VDDA 或分段修正。
 11. **分压点要同时算"采样建立"和"上电建立"**：`τ=(R_H∥R_L)×C`。上电 5τ 内读数偏低，
     典型 1M+1M / 100nF 就是 250ms——这段时间的低压保护会误触发。
+
+12. **SWD 默认上拉遇外部到 GND 的电阻 = 常通漏电（73µA 级）**：复位后 PA13(SWDIO) 内部上拉 30~70k、PA14(SWCLK) 内部下拉（不是都上拉）。
+    机理：板上只要有一个电阻把 PA13 接到 GND（如 USB CC 下拉 5.1k 与 SWDIO 共用该脚），电源经内部上拉 + 外部电阻形成直流通路，
+    `I = 3.3V/(R_ext+R_pull) ≈ 3.3/(5.1k+40k) ≈ 73µA`（30~70k 对应 44~94µA）。
+    这是漏电主项，不是 Stop 本身：本族 Stop-MR ≈ 70µA（含 LPR），本工程 Stop 自身只剩 ~5µA ——
+    现象是"待机几十 µA 怎么都进不了 20µA 门限 / 怀疑 LPR 没生效"。
+    判断法：先量待机电流，再照原理图找 SWD 两脚上有没有到 GND（或到 VCC）的电阻，代公式看数量级对不对得上。
+    改法：`gpio_enter_stop()` 里 `LL_GPIO_SetPinPull(GPIOA, LL_GPIO_PIN_13, LL_GPIO_PULL_NO)`（**只清 PUPDR，不动 MODER/AF**，
+    SWD 复用保持复位默认，调试口不会锁死），唤醒路径成对恢复 `LL_GPIO_PULL_UP`；PA14 默认下拉，无此问题、不动。
+    上板验证：清上拉后 78µA → 14µA（省下 ~73µA，与计算吻合）。测电流时先断开 SWD 调试器（它会拉高 PA13）。
+13. **恒功率 PWM 的 duty 必须按"带载"VBAT 闭环补偿**：`duty = P·R/Vbat²` 若只用开输出那一刻的**空载** VBAT 算一次，
+    带载后电池内阻压降让 VBAT 掉 → 实际 P = P_set·(V_loaded/V_open)²，高功率差得最多（见过 12W 设定只出 8W）。
+    做法：进 PUFF 稳定（τ≈50ms，取 4τ=200ms）后每 100ms 用带载 VBAT 重算 duty，**限步进**（≤4%/次，防相对过流判据
+    "100ms 内跌 >200mV"误报），基线随当前电压走。饱和到 100% 就是电池物理带不动。
+    注意 VBAT 采样经 RC 滤波（τ 50ms）时读到的才是平均带载电压。
 
 ## 扩展点
 
